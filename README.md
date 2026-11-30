@@ -25,8 +25,6 @@ Certificate stores (`Application`, `Trusted`, `TrustedPeer`, and `Rejected`) are
 ## How to Use
 
 ### Install
-> *NuGet package publishing coming soon. In the meantime, you can reference the project directly or build it from source.*
-
 ```bash
 dotnet add package OpcUa.NetBridge
 ```

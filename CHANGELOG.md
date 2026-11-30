@@ -11,6 +11,11 @@ and this project adheres to [Semantic Versioning](https://semver.org).
 
 ---
 
+## [1.0.0] - 2026-11-30
+
+### Added
+- First official stable release of **OpcUa.NetBridge** (`net8.0`), consolidating all features and fixes validated across the `1.0.0-beta.*` prereleases (no breaking or functional changes since `1.0.0-beta.4`).
+
 ## [1.0.0-beta.4] - 2026-11-27
 
 ### Added
@@ -56,3 +61,6 @@ and this project adheres to [Semantic Versioning](https://semver.org).
 - Upgraded underlying `OPCFoundation.NetStandard.Opc.Ua` dependencies to `v1.5.378+`.
 - Automatic, permission-safe certificate store resolution for desktop applications, Windows services (with restricted Windows ACLs), and debug sessions.
 - Isolated PKI folders per `ApplicationName`.
+
+[Unreleased]: https://github.com/losapiens/OpcUa.NetBridge/compare/v1.0.0...release/1.x
+[1.0.0]: https://github.com/losapiens/OpcUa.NetBridge/releases/tag/v1.0.0
