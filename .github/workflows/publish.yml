@@ -8,7 +8,7 @@ on:
     branches: [ master, release/** ]
 
 permissions:
-  contents: read
+  contents: write
   id-token: write # Required for NuGet Trusted Publishing (OIDC)
 
 jobs:
@@ -58,3 +58,13 @@ jobs:
 
       - name: Push to NuGet.org
         run: dotnet nuget push ./nupkg/*.nupkg --api-key ${{ steps.login.outputs.NUGET_API_KEY }} --source https://nuget.org --skip-duplicate
+
+      - name: Create GitHub Release with NuGet assets (Stable only)
+        if: "!contains(github.ref, '-')"
+        uses: softprops/action-gh-release@v2
+        with:
+          generate_release_notes: true
+          make_latest: true
+          files: |
+            ./nupkg/*.nupkg
+            ./nupkg/*.snupkg
