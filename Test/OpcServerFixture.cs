@@ -16,7 +16,9 @@ public class OpcServerFixture
     [OneTimeSetUp]
     public async Task StartOpcServerBeforeAllTests()
     {
-        _server = new MyCustomServer();
+        var telemetry = DefaultTelemetry.Create(builder => { });
+
+        _server = new MyCustomServer(telemetry);
 
         // 1. Define the path pointing to our copied XML configuration template
         string configFilePath = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "OpcServerTest.xml");
@@ -26,96 +28,31 @@ public class OpcServerFixture
             throw new FileNotFoundException($"[FIXTURE] Critical template missing: {configFilePath}. Ensure Copy to Output Directory is active!");
         }
 
-        ApplicationInstance application = new ApplicationInstance((ITelemetryContext)null)
+        ApplicationInstance application = new ApplicationInstance(telemetry)
         {
-            ApplicationName = "NUnitTestServer",
+            ApplicationName = "OpcUaNetBridgeTestServer",
             ApplicationType = ApplicationType.Server
         };
 
         // This populates application.ApplicationConfiguration automatically
-        await application.LoadApplicationConfigurationAsync(configFilePath, false);
+        var appConfig = await application.LoadApplicationConfigurationAsync(configFilePath, false);
 
         // 4. Asynchronously validate the complete profile context layout
-        await application.ApplicationConfiguration.ValidateAsync(ApplicationType.Server);
+        await appConfig.ValidateAsync(ApplicationType.Server);
 
-        // 5. Generate a standard self-signed certificate using pure native .NET Cryptography
-        if (application.ApplicationConfiguration.SecurityConfiguration.ApplicationCertificate.Certificate == null)
-        {
-            using (var rsa = System.Security.Cryptography.RSA.Create(2048))
-            {
-                var request = new System.Security.Cryptography.X509Certificates.CertificateRequest(
-                    application.ApplicationConfiguration.SecurityConfiguration.ApplicationCertificate.SubjectName,
-                    rsa,
-                    System.Security.Cryptography.HashAlgorithmName.SHA256,
-                    System.Security.Cryptography.RSASignaturePadding.Pkcs1);
-
-                var sanBuilder = new System.Security.Cryptography.X509Certificates.SubjectAlternativeNameBuilder();
-                sanBuilder.AddUri(new Uri(application.ApplicationConfiguration.ApplicationUri));
-                request.CertificateExtensions.Add(sanBuilder.Build());
-
-                var generatedCert = request.CreateSelfSigned(
-                    DateTimeOffset.UtcNow.AddDays(-1),
-                    DateTimeOffset.UtcNow.AddDays(3650));
-
-                application.ApplicationConfiguration.SecurityConfiguration.ApplicationCertificate.Certificate = generatedCert;
-            }
-        }
-
-        //// 5. Generate a standard self-signed certificate matching the XML properties exactly
-        //if (application.ApplicationConfiguration.SecurityConfiguration.ApplicationCertificate.Certificate == null)
-        //{
-        //    using (var rsa = System.Security.Cryptography.RSA.Create(2048))
-        //    {
-        //        var request = new System.Security.Cryptography.X509Certificates.CertificateRequest(
-        //            application.ApplicationConfiguration.SecurityConfiguration.ApplicationCertificate.SubjectName,
-        //            rsa,
-        //            System.Security.Cryptography.HashAlgorithmName.SHA256,
-        //            System.Security.Cryptography.RSASignaturePadding.Pkcs1);
-
-        //        // Add the essential Subject Alternative Names (SAN)
-        //        var sanBuilder = new System.Security.Cryptography.X509Certificates.SubjectAlternativeNameBuilder();
-        //        // 1. Add the Application URI (urn:localhost:NUnitTestServer)
-        //        sanBuilder.AddUri(new Uri(application.ApplicationConfiguration.ApplicationUri));
-        //        // 2. CRUCIAL: Add localhost as an authorized DNS name so the client validator permits the connection
-        //        sanBuilder.AddDnsName("localhost");
-        //        sanBuilder.AddIpAddress(System.Net.IPAddress.Loopback);
-
-        //        request.CertificateExtensions.Add(sanBuilder.Build());
-
-        //        // Add mandatory key usages flags for digital signing and encryption
-        //        request.CertificateExtensions.Add(new System.Security.Cryptography.X509Certificates.X509KeyUsageExtension(
-        //            System.Security.Cryptography.X509Certificates.X509KeyUsageFlags.DigitalSignature |
-        //            System.Security.Cryptography.X509Certificates.X509KeyUsageFlags.KeyEncipherment |
-        //            System.Security.Cryptography.X509Certificates.X509KeyUsageFlags.DataEncipherment,
-        //            critical: true));
-
-        //        // Add Enhanced Key Usages
-        //        var ekuOids = new System.Security.Cryptography.OidCollection();
-        //        ekuOids.Add(new System.Security.Cryptography.Oid("1.3.6.1.5.5.7.3.1")); // Server Auth
-        //        ekuOids.Add(new System.Security.Cryptography.Oid("1.3.6.1.5.5.7.3.2")); // Client Auth
-        //        request.CertificateExtensions.Add(new System.Security.Cryptography.X509Certificates.X509EnhancedKeyUsageExtension(ekuOids, critical: false));
-
-        //        var generatedCert = request.CreateSelfSigned(
-        //            DateTimeOffset.UtcNow.AddDays(-1),
-        //            DateTimeOffset.UtcNow.AddDays(3650));
-
-        //        application.ApplicationConfiguration.SecurityConfiguration.ApplicationCertificate.Certificate = generatedCert;
-        //    }
-        //}
+        // 5. Ensure a valid application instance certificate exists in the store
+        await application.CheckApplicationInstanceCertificatesAsync(silent: true, lifeTimeInMonths: 120);
 
         // 1. Force the server to blindly trust and accept ANY certificate, ignoring verification errors
-        application.ApplicationConfiguration.CertificateValidator.CertificateValidation += (sender, e) =>
-        {
-            e.Accept = true;
-        };
+        appConfig.CertificateManager.AcceptError = (_, _) => true;
 
         // 6. FIX FOR CONNECTION REFUSED: Start the server using the instance orchestrator
         // This officially opens raw TCP sockets on port 48400 and links them to our MyCustomServer
         await application.StartAsync(_server);
 
-        if (application.ApplicationConfiguration.ServerConfiguration.BaseAddresses.Count > 0)
+        if (appConfig.ServerConfiguration is { BaseAddresses.Count: > 0 } serverConfig)
         {
-            ServerUrl = application.ApplicationConfiguration.ServerConfiguration.BaseAddresses[0];
+            ServerUrl = appConfig.ServerConfiguration.BaseAddresses[0];
         }
         else
         {
@@ -173,18 +110,12 @@ public class OpcServerFixture
 }
 
 // Explicitly inherit from StandardServer to leverage the framework's native factory method
-public class MyCustomServer : StandardServer
+public class MyCustomServer(ITelemetryContext telemetry) : StandardServer(telemetry)
 {
-    // This is the correct virtual method implementation across modern v1.5+ and v2.0 SDKs
-    protected override MasterNodeManager CreateMasterNodeManager(IServerInternal server, ApplicationConfiguration configuration)
+    protected override IMasterNodeManager CreateMasterNodeManager(IServerInternal server, ApplicationConfiguration configuration)
     {
-        // Instanciate our custom node manager passing the protected server context safely
-        var customManagers = new INodeManager[] {
-            new TestNodeManager(server, configuration)
-        };
-
-        // Return the master orchestrator containing our custom address space
-        return new MasterNodeManager(server, configuration, null, customManagers);
+        AddNodeManager(new TestNodeManagerFactory());
+        return base.CreateMasterNodeManager(server, configuration);
     }
 
     //Explicitly supply product metadata properties to the engine hierarchy

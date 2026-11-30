@@ -183,14 +183,14 @@ public class ReadWrite : OpcTestBase
 
         var res4 = await Client.ReadAsync<bool>(rawNumericAddress);
 
-        Assert.Multiple(() =>
+        using (Assert.EnterMultipleScope())
         {
-            Assert.That(tag.Value, Is.EqualTo(true));
+            Assert.That(tag.Value, Is.True);
             Assert.That(res1, Is.True);
             Assert.That(res2, Is.True);
             Assert.That(res3, Is.True);
             Assert.That(res4, Is.True);
-        });
+        }
 
         // 2. Reverse write: write FALSE to the numeric node and verify the string node updates to FALSE
         await Client.WriteAsync(rawNumericAddress, false);
@@ -199,12 +199,12 @@ public class ReadWrite : OpcTestBase
         var updatedStringVal = await Client.ReadAsync<bool>(boolAddress);
         var updatedNumericVal = await Client.ReadAsync<bool>(rawNumericAddress);
 
-        Assert.Multiple(() =>
+        using (Assert.EnterMultipleScope())
         {
-            Assert.That(tag.Value, Is.EqualTo(false));
+            Assert.That(tag.Value, Is.False);
             Assert.That(updatedStringVal, Is.False);
             Assert.That(updatedNumericVal, Is.False);
-        });
+        }
     }
 
     [Test]
@@ -403,7 +403,7 @@ public class ReadWrite : OpcTestBase
         using (Assert.EnterMultipleScope())
         {
             Assert.That(completedTask, Is.EqualTo(allUpdated.Task), "Timed out waiting for batch monitoring notifications.");
-            Assert.That(receivedTags[boolAddress], Is.EqualTo(true));
+            Assert.That(receivedTags[boolAddress], Is.True);
             Assert.That(receivedTags[intNumericAddress], Is.EqualTo(999));
         }
     }

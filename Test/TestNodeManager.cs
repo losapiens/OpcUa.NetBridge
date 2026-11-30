@@ -3,14 +3,15 @@ using Opc.Ua.Server;
 
 namespace OpcUa.NetBridge.Tests;
 
+
 // Using CustomNodeManager2 ensures 100% compatibility across all SDK versions
-public class TestNodeManager(IServerInternal server, ApplicationConfiguration configuration) : CustomNodeManager2(server, configuration, new string[] {
-            "http://opcfoundation.org/UA/DI",       // Namespace Index 2
-            "http://yourcompany.com",               // Namespace Index 3
-            "http://yourcompany.com/alt",           // Namespace Index 4
-        })
+public class TestNodeManager(IServerInternal server, ApplicationConfiguration configuration) : CustomNodeManager2(server, configuration, namespaceUris)
 {
-    //http://opcfoundation_org",             // Namespace Index 1
+    public static readonly string[] namespaceUris = new string[] {
+                "http://opcfoundation.org/UA/DI",       // Namespace Index 2
+                "http://yourcompany.com",               // Namespace Index 3
+                "http://yourcompany.com/alt",           // Namespace Index 4
+            };
 
     // Correct signature for CustomNodeManager2 using reference mapping dictionary
     public override void CreateAddressSpace(IDictionary<NodeId, IList<IReference>> externalReferences)
@@ -114,8 +115,8 @@ public class TestNodeManager(IServerInternal server, ApplicationConfiguration co
             externalReferences[ObjectIds.ObjectsFolder] = references = [];
         }
 
-        rootNode.AddReference(ReferenceTypes.Organizes, true, ObjectIds.ObjectsFolder);
-        references.Add(new NodeStateReference(ReferenceTypes.Organizes, false, rootNode.NodeId));
+        rootNode.AddReference(ReferenceTypeIds.Organizes, true, ObjectIds.ObjectsFolder);
+        references.Add(new NodeStateReference(ReferenceTypeIds.Organizes, false, rootNode.NodeId));
 
         AddPredefinedNode(systemContext, rootNode);
     }
@@ -131,13 +132,13 @@ public class TestNodeManager(IServerInternal server, ApplicationConfiguration co
     {
         string nodeIdString = parent is null
             ? name
-            : $"{parent.NodeId.Identifier}.{name}";
+            : $"{parent.NodeId.IdentifierAsString ?? parent.SymbolicName}.{name}";
 
         var folder = new FolderState(parent)
         {
             SymbolicName = name,
-            ReferenceTypeId = ReferenceTypes.Organizes,
-            TypeDefinitionId = ObjectTypes.FolderType,
+            ReferenceTypeId = ReferenceTypeIds.Organizes,
+            TypeDefinitionId = ObjectTypeIds.FolderType,
             NodeId = new NodeId(nodeIdString, namespaceIndex),
             BrowseName = new QualifiedName(name, namespaceIndex),
             DisplayName = new LocalizedText(name)
@@ -160,7 +161,7 @@ public class TestNodeManager(IServerInternal server, ApplicationConfiguration co
     /// <param name="numericNamespaceIndex">Optional namespace index for the numeric NodeId. Defaults to <paramref name="namespaceIndex"/> if omitted.</param>
     /// <param name="numericParent">Optional parent node for the numeric variable. Defaults to <paramref name="parent"/> if omitted.</param>
     /// <returns>The primary string <see cref="BaseDataVariableState{T}"/> instance.</returns>
-    private static BaseDataVariableState<T> CreateScalarVariable<T>(
+    private static BaseDataVariableState CreateScalarVariable<T>(
         NodeState parent,
         string name,
         NodeId dataType,
@@ -190,17 +191,17 @@ public class TestNodeManager(IServerInternal server, ApplicationConfiguration co
             numericNamespaceIndex ?? namespaceIndex,
             numericId: numericId.Value);
 
-        numericVar.OnSimpleWriteValue = (ISystemContext context, NodeState node, ref object value) =>
+        numericVar.OnSimpleWriteValue = (ISystemContext context, NodeState node, ref Variant value) =>
         {
-            stringVar.Value = (T)value;
+            stringVar.WrappedValue = value;
             stringVar.Timestamp = DateTime.UtcNow;
             stringVar.ClearChangeMasks(context, false);
             return ServiceResult.Good;
         };
 
-        stringVar.OnSimpleWriteValue = (ISystemContext context, NodeState node, ref object value) =>
+        stringVar.OnSimpleWriteValue = (ISystemContext context, NodeState node, ref Variant value) =>
         {
-            numericVar.Value = (T)value;
+            numericVar.WrappedValue = value;
             numericVar.Timestamp = DateTime.UtcNow;
             numericVar.ClearChangeMasks(context, false);
             return ServiceResult.Good;
@@ -209,7 +210,7 @@ public class TestNodeManager(IServerInternal server, ApplicationConfiguration co
         return stringVar;
     }
 
-    private static BaseDataVariableState<T> CreateSingleScalarVariable<T>(
+    private static BaseDataVariableState CreateSingleScalarVariable<T>(
         NodeState parent,
         string name,
         NodeId dataType,
@@ -219,12 +220,12 @@ public class TestNodeManager(IServerInternal server, ApplicationConfiguration co
     {
         NodeId nodeId = numericId.HasValue
             ? new NodeId(numericId.Value, namespaceIndex)
-            : new NodeId($"{parent.NodeId.Identifier}.{name}", namespaceIndex);
+            : new NodeId($"{parent.NodeId.IdentifierAsString ?? parent.SymbolicName}.{name}", namespaceIndex);
 
-        var variable = new BaseDataVariableState<T>(parent)
+        var variable = new BaseDataVariableState(parent)
         {
             SymbolicName = name,
-            ReferenceTypeId = ReferenceTypes.HasComponent,
+            ReferenceTypeId = ReferenceTypeIds.HasComponent,
             TypeDefinitionId = VariableTypeIds.BaseDataVariableType,
             NodeId = nodeId,
             BrowseName = new QualifiedName(name, namespaceIndex),
@@ -233,7 +234,7 @@ public class TestNodeManager(IServerInternal server, ApplicationConfiguration co
             ValueRank = ValueRanks.Scalar,
             AccessLevel = AccessLevels.CurrentReadOrWrite,
             UserAccessLevel = AccessLevels.CurrentReadOrWrite,
-            Value = defaultValue,
+            WrappedValue = Tag.ToVariant(defaultValue),
             StatusCode = StatusCodes.Good,
             Timestamp = DateTime.UtcNow
         };
@@ -245,34 +246,45 @@ public class TestNodeManager(IServerInternal server, ApplicationConfiguration co
     /// <summary>
     /// Creates a read/write 1D array variable under the specified parent folder and links it automatically.
     /// </summary>
-    private static BaseDataVariableState<T[]> CreateArrayVariable<T>(
+    private static BaseDataVariableState CreateArrayVariable<T>(
         NodeState parent,
         string name,
         NodeId dataType,
         T[] defaultValue,
         ushort namespaceIndex)
     {
-        string fullNodeId = $"{parent.NodeId.Identifier}.{name}";
+        string parentPath = parent.NodeId.IdentifierAsString ?? parent.SymbolicName;
+        string fullNodeId = $"{parentPath}.{name}";
 
-        var variable = new BaseDataVariableState<T[]>(parent)
+        var variable = new BaseDataVariableState(parent)
         {
             SymbolicName = name,
-            ReferenceTypeId = ReferenceTypes.HasComponent,
+            ReferenceTypeId = ReferenceTypeIds.HasComponent,
             TypeDefinitionId = VariableTypeIds.BaseDataVariableType,
             NodeId = new NodeId(fullNodeId, namespaceIndex),
             BrowseName = new QualifiedName(name, namespaceIndex),
             DisplayName = new LocalizedText(name),
             DataType = dataType,
             ValueRank = ValueRanks.OneDimension,
-            ArrayDimensions = new ReadOnlyList<uint>([(uint)defaultValue.Length]), // 0 = dynamic length if you pass an empty array
+            ArrayDimensions = [(uint)defaultValue.Length],      // 0 = dynamic length if you pass an empty array
             AccessLevel = AccessLevels.CurrentReadOrWrite,
             UserAccessLevel = AccessLevels.CurrentReadOrWrite,
-            Value = defaultValue,
+            WrappedValue = Tag.ToVariant(defaultValue),
             StatusCode = StatusCodes.Good,
             Timestamp = DateTime.UtcNow
         };
 
         parent.AddChild(variable);
         return variable;
+    }
+}
+
+public class TestNodeManagerFactory : INodeManagerFactory
+{
+    public ArrayOf<string> NamespacesUris => TestNodeManager.namespaceUris;
+
+    public INodeManager Create(IServerInternal server, ApplicationConfiguration configuration)
+    {
+        return new TestNodeManager(server, configuration);
     }
 }
