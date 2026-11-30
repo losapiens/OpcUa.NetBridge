@@ -9,7 +9,18 @@ and this project adheres to [Semantic Versioning](https://semver.org).
 
 ## [Unreleased]
 
+### Changed
+- **Upgraded underlying `OPCFoundation.NetStandard.Opc.Ua.*` dependencies to `v2.0.2`**, adopting the new zero-allocation architecture (`ArrayOf<T>`, strongly-typed `Variant`, `DateTimeUtc`, `CertificateManager`, and structured `ITelemetryContext`).
+- **Zero-friction upgrade for consumers:** Because `OpcUa.NetBridge` completely decouples its public API (`Tag`, `Group`, `Device`, `TagEventArgs`) from `OPCFoundation` SDK types, consumer applications can upgrade from `1.x` to `2.x` without changing a single line of application code—avoiding the breaking changes required when migrating directly against the raw `OPCFoundation 2.0` SDK.
+- Enabled C# 14 language features (`<LangVersion>14.0</LangVersion>`) while keeping `.NET 8.0` (`net8.0`) as the target runtime to leverage `ref struct` span enumerators in `async` methods.
+- Removed the deprecated umbrella package `OPCFoundation.NetStandard.Opc.Ua` in favor of modular `Client`, `Configuration`, and `Core` `v2.0.2` packages.
+
 ---
+
+## [1.0.0] - 2026-11-30
+
+### Added
+- First official stable release of **OpcUa.NetBridge** (`net8.0`), consolidating all features and fixes validated across the `1.0.0-beta.*` prereleases (no breaking or functional changes since `1.0.0-beta.4`).
 
 ## [1.0.0-beta.4] - 2026-11-27
 
@@ -56,3 +67,6 @@ and this project adheres to [Semantic Versioning](https://semver.org).
 - Upgraded underlying `OPCFoundation.NetStandard.Opc.Ua` dependencies to `v1.5.378+`.
 - Automatic, permission-safe certificate store resolution for desktop applications, Windows services (with restricted Windows ACLs), and debug sessions.
 - Isolated PKI folders per `ApplicationName`.
+
+[Unreleased]: https://github.com/losapiens/OpcUa.NetBridge/compare/v1.0.0...release/1.x
+[1.0.0]: https://github.com/losapiens/OpcUa.NetBridge/releases/tag/v1.0.0

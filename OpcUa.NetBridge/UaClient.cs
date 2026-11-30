@@ -1,8 +1,8 @@
 ﻿using Opc.Ua;
 using Opc.Ua.Client;
 using Opc.Ua.Configuration;
-using OpcUa.NetBridge.Exceptions;
 using OpcUa.NetBridge.DTO;
+using OpcUa.NetBridge.Exceptions;
 using System.Net;
 
 namespace OpcUa.NetBridge
@@ -94,7 +94,7 @@ namespace OpcUa.NetBridge
                                                                   HashSet<NodeId> visited,
                                                                   CancellationToken ct)
         {
-            ReferenceDescriptionCollection? browseResults = await browser.BrowseAsync(parentNodeId, ct);
+            ArrayOf<ReferenceDescription> browseResults = await browser.BrowseAsync(parentNodeId, ct);
 
             if (browseResults is not { Count: > 0 })
             {
@@ -103,25 +103,27 @@ namespace OpcUa.NetBridge
 
             var groups = new List<Group>();
 
-            foreach (var result in browseResults)
+            for (int i = 0; i < browseResults.Count; i++)
             {
                 ct.ThrowIfCancellationRequested();
 
-                if (result.NodeClass is not (NodeClass.Object or NodeClass.Variable))
+                var refDescr = browseResults[i];
+
+                if (refDescr.NodeClass is not (NodeClass.Object or NodeClass.Variable))
                 {
                     continue;
                 }
 
                 // Convert ExpandedNodeId to local NodeId BEFORE checking NamespaceIndex
-                NodeId targetNodeId = ExpandedNodeId.ToNodeId(result.NodeId, ActiveSession.NamespaceUris);
+                NodeId targetNodeId = ExpandedNodeId.ToNodeId(refDescr.NodeId, ActiveSession.NamespaceUris);
 
-                if (NodeId.IsNull(targetNodeId) || targetNodeId.NamespaceIndex == 0)
+                if (targetNodeId.IsNull || targetNodeId.NamespaceIndex == 0)
                 {
                     continue;
                 }
 
                 // Browse children once to inspect both variables (Tags) and nested structures (Groups)
-                ReferenceDescriptionCollection? children = await browser.BrowseAsync(targetNodeId, ct);
+                ArrayOf<ReferenceDescription> children = await browser.BrowseAsync(targetNodeId, ct);
 
                 if (children is not { Count: > 0 })
                 {
@@ -134,7 +136,7 @@ namespace OpcUa.NetBridge
                 foreach (var child in children)
                 {
                     NodeId childNodeId = ExpandedNodeId.ToNodeId(child.NodeId, ActiveSession.NamespaceUris);
-                    if (NodeId.IsNull(childNodeId) || childNodeId.NamespaceIndex == 0)
+                    if (childNodeId.IsNull || childNodeId.NamespaceIndex == 0)
                     {
                         continue;
                     }
@@ -144,7 +146,10 @@ namespace OpcUa.NetBridge
                         tags.Add(new Tag
                         {
                             Address = childNodeId.ToString(),
-                            Name = child.DisplayName?.Text ?? child.BrowseName?.Name ?? string.Empty
+                            Name = !string.IsNullOrEmpty(child.DisplayName.Text)
+                                ? child.DisplayName.Text
+                                : child.BrowseName.Name ??
+                                string.Empty
                         });
                     }
 
@@ -158,7 +163,10 @@ namespace OpcUa.NetBridge
                 var group = new Group
                 {
                     Address = targetNodeId.ToString(),
-                    Name = result.DisplayName?.Text ?? result.BrowseName?.Name ?? string.Empty,
+                    Name = !string.IsNullOrEmpty(refDescr.DisplayName.Text)
+                                ? refDescr.DisplayName.Text
+                                : refDescr.BrowseName.Name ??
+                                string.Empty,
                     Tags = tags,
                     Groups = (recursive && hasChildObjectsOrStructs && visited.Add(targetNodeId))
                         ? await BrowseGroupsInternalAsync(browser, targetNodeId, true, visited, ct)
@@ -171,7 +179,7 @@ namespace OpcUa.NetBridge
             return groups;
         }
 
-        private Subscription Subscription(int milliseconds)
+        private static Subscription Subscription(int milliseconds)
         {
             var subscription = new Subscription(new SilentTelemetry())
             {
@@ -243,9 +251,9 @@ namespace OpcUa.NetBridge
         /// <param name="useSecurity">If set to <c>true</c>, prioritizes an endpoint with message security enabled; otherwise, prefers an unsecured endpoint.</param>
         /// <returns>The first matching <see cref="EndpointDescription"/>, or the first available endpoint in the collection as a fallback.</returns>
         /// <exception cref="ServiceResultException">Thrown when the <paramref name="endpoints"/> collection is null or empty.</exception>
-        private EndpointDescription SelectEndpointFromList(EndpointDescriptionCollection endpoints, bool useSecurity)
+        private static EndpointDescription SelectEndpointFromList(ArrayOf<EndpointDescription> endpoints, bool useSecurity)
         {
-            if (endpoints == null || endpoints.Count == 0)
+            if (endpoints.IsEmpty)
             {
                 throw new ServiceResultException(StatusCodes.BadServerUriInvalid, "No endpoints found on the specified server.");
             }
@@ -316,10 +324,10 @@ namespace OpcUa.NetBridge
             string hostName = Dns.GetHostName();
 
             _userIdentity = user.Length > 0
-                ? new UserIdentity(new UserNameIdentityToken { UserName = user, DecryptedPassword = System.Text.Encoding.UTF8.GetBytes(password) })
+                ? new UserIdentity(user, System.Text.Encoding.UTF8.GetBytes(password))
                 : new UserIdentity();
-            
-            _appConfig = new ApplicationConfiguration
+
+            _appConfig = new ApplicationConfiguration(new SilentTelemetry())
             {
                 ApplicationName = appName,
                 ApplicationUri = $"urn:{hostName}:{appName}",
@@ -351,7 +359,7 @@ namespace OpcUa.NetBridge
                     AddAppCertToTrustedStore = true,
                     RejectSHA1SignedCertificates = false
                 },
-                TransportConfigurations = new TransportConfigurationCollection(),
+                TransportConfigurations = new(),
                 TransportQuotas = new TransportQuotas { OperationTimeout = 20000 },
                 ClientConfiguration = new ClientConfiguration { DefaultSessionTimeout = 5000 },
                 DisableHiResClock = false
@@ -360,17 +368,14 @@ namespace OpcUa.NetBridge
 
             if (_appConfig.SecurityConfiguration.AutoAcceptUntrustedCertificates)
             {
-                _appConfig.CertificateValidator.CertificateValidation += (_, ee) =>
+                _appConfig.CertificateManager.AcceptError = (_, error) =>
                 {
                     if (!untrusted)
-                        return;
+                        return false;
 
-                    if (ee.Error.StatusCode == StatusCodes.BadCertificateUntrusted ||
-                        ee.Error.StatusCode == StatusCodes.BadCertificateUseNotAllowed ||
-                        ee.Error.StatusCode == StatusCodes.BadCertificateTimeInvalid)
-                    {
-                        ee.Accept = true;
-                    }
+                    return error.StatusCode == StatusCodes.BadCertificateUntrusted ||
+                           error.StatusCode == StatusCodes.BadCertificateUseNotAllowed ||
+                           error.StatusCode == StatusCodes.BadCertificateTimeInvalid;
                 };
 
             }
@@ -386,7 +391,7 @@ namespace OpcUa.NetBridge
             using (var discoveryClient = DiscoveryClient.CreateAsync(_appConfig, new Uri(serverUrl)).GetAwaiter().GetResult())
             {
                 // 1. Retrieve the EndpointDescriptionCollection directly from the server
-                var endpoints = discoveryClient.GetEndpointsAsync(null).GetAwaiter().GetResult();
+                var endpoints = discoveryClient.GetEndpointsAsync(default).GetAwaiter().GetResult();
 
                 // 2. Select the appropriate endpoint based on the 'security' flag using the private helper
                 var endpointDescription = SelectEndpointFromList(endpoints, security);
@@ -638,13 +643,13 @@ namespace OpcUa.NetBridge
             // 2. Create the session asynchronously using the 9-parameter factory overload
             var session = await sessionFactory.CreateAsync(_appConfig,
                                                            _endpoint,
-                                                           false,                      // updateBeforeConnect
-                                                           false,                      // checkDomain
-                                                           _appConfig.ApplicationName, // sessionName
-                                                           timeOut * 1000,             // sessionTimeout
-                                                           _userIdentity,              // identity
-                                                           null,                       // preferredLocales
-                                                           ct                          // cancellationToken
+                                                           false,                                           // updateBeforeConnect
+                                                           false,                                           // checkDomain
+                                                           _appConfig.ApplicationName ?? nameof(UaClient),  // sessionName
+                                                           timeOut * 1000,                                  // sessionTimeout
+                                                           _userIdentity,                                   // identity
+                                                           default,                                         // preferredLocales
+                                                           ct                                               // cancellationToken
                                                            );
 
             // 3. Cast to concrete Session to match the internal class field type
@@ -733,7 +738,7 @@ namespace OpcUa.NetBridge
             };
 
             // Execute the browse operation asynchronously
-            ReferenceDescriptionCollection? browseResults = await browser.BrowseAsync(ObjectIds.ObjectsFolder, ct);
+            ArrayOf<ReferenceDescription> browseResults = await browser.BrowseAsync(ObjectIds.ObjectsFolder, ct);
 
             if (browseResults is not { Count: > 0 })
             {
@@ -742,14 +747,17 @@ namespace OpcUa.NetBridge
 
             var devices = new List<Device>(browseResults.Count);
 
-            foreach(var result in browseResults)
+            for (int i = 0; i < browseResults.Count; i++)
             {
                 ct.ThrowIfCancellationRequested();
+
+                var refDescr = browseResults[i];
+
                 // Convert ExpandedNodeId to standard NodeId safely using the session's namespace table
-                NodeId targetNodeId = ExpandedNodeId.ToNodeId(result.NodeId, ActiveSession.NamespaceUris);
+                NodeId targetNodeId = ExpandedNodeId.ToNodeId(refDescr.NodeId, ActiveSession.NamespaceUris);
 
                 // Filter out system nodes (NamespaceIndex == 0) to avoid processing system/server objects
-                if (NodeId.IsNull(targetNodeId) || targetNodeId.NamespaceIndex == 0 || result.NodeClass != NodeClass.Object)
+                if (targetNodeId.IsNull || targetNodeId.NamespaceIndex == 0 || refDescr.NodeClass != NodeClass.Object)
                 {
                     continue;
                 }
@@ -759,7 +767,10 @@ namespace OpcUa.NetBridge
                 devices.Add(new Device
                 {
                     Address = deviceAddress,
-                    Name = result.DisplayName?.Text ?? result.BrowseName?.Name ?? deviceAddress,
+                    Name = !string.IsNullOrEmpty(refDescr.DisplayName.Text)
+                                ? refDescr.DisplayName.Text
+                                : refDescr.BrowseName.Name ??
+                                string.Empty,
                     Groups = await GroupsAsync(deviceAddress, recursive, ct),
                     Tags = await TagsAsync(deviceAddress, ct)
                 });
@@ -825,7 +836,7 @@ namespace OpcUa.NetBridge
                 ReferenceTypeId = ReferenceTypeIds.HierarchicalReferences
             };
 
-            ReferenceDescriptionCollection? browseResults = await browser.BrowseAsync(nodeId, ct);
+            ArrayOf<ReferenceDescription> browseResults = await browser.BrowseAsync(nodeId, ct);
 
             if (browseResults is not { Count: > 0 })
             {
@@ -847,7 +858,10 @@ namespace OpcUa.NetBridge
                 {
                     tags.Add(new Tag
                     {
-                        Name = result.DisplayName?.Text ?? result.BrowseName?.Name ?? string.Empty,
+                        Name = !string.IsNullOrEmpty(result.DisplayName.Text)
+                                    ? result.DisplayName.Text
+                                    : result.BrowseName.Name ??
+                                    string.Empty,
                         Address = targetNodeId.ToString()
                     });
                 }
@@ -875,25 +889,26 @@ namespace OpcUa.NetBridge
             if (addressList.Count == 0)
                 return [];
 
-            var readValues = new ReadValueIdCollection(addressList.Count);
-            readValues.AddRange(addressList.Select(a => new ReadValueId
+            ArrayOf<ReadValueId> readValues = [.. addressList.Select(a => new ReadValueId
             {
                 NodeId = ParseNodeId(a),
                 AttributeId = Attributes.Value
-            }));
+            })];
 
-            var dataValues = await ActiveSession.ReadAsync(null, 0, TimestampsToReturn.Both, readValues, ct);
+            ReadResponse dataValues = await ActiveSession.ReadAsync(null, 0, TimestampsToReturn.Both, readValues, ct);
 
-            if (dataValues?.Results is null)
+            if (dataValues is null || dataValues.Results.IsEmpty)
                 return [];
 
-            return [.. dataValues.Results.Select((t, i) => new Tag
-                {
-                    Address = addressList[i],
-                    Value = t.Value,   
-                    Timestamp = t.SourceTimestamp != DateTime.MinValue ? t.SourceTimestamp : t.ServerTimestamp,
-                    Code = t.StatusCode
-                })];
+            var results = dataValues.Results;
+            var tags = new Tag[results.Count];
+
+            for (int i = 0; i < results.Count; i++)
+            {
+                tags[i] = new Tag(addressList[i], results[i]);
+            }
+
+            return tags;
         }
 
         /// <summary>
@@ -1011,16 +1026,12 @@ namespace OpcUa.NetBridge
             if (tagList.Count == 0)
                 return [];
 
-            var writeValues = new WriteValueCollection(tagList.Count);
-            writeValues.AddRange(tagList.Select(tag => new WriteValue
+            ArrayOf< WriteValue> writeValues = [.. tagList.Select(tag => new WriteValue
             {
                 NodeId = ParseNodeId(tag.Address),
                 AttributeId = Attributes.Value,
-                Value = new DataValue()
-                {
-                    Value = tag.Value
-                }
-            }));
+                Value = new(tag.ToVariant())
+            })];
 
             var response = await ActiveSession.WriteAsync(null, writeValues, ct);
 
@@ -1122,16 +1133,7 @@ namespace OpcUa.NetBridge
                     {
                         if (e.NotificationValue is MonitoredItemNotification notification)
                         {
-                            var dataValue = notification.Value;
-
-                            var tagUpdate = new Tag
-                            {
-                                Address = address,
-                                Value = dataValue.Value,
-                                Timestamp = dataValue.SourceTimestamp != DateTime.MinValue ? dataValue.SourceTimestamp : dataValue.ServerTimestamp,
-                                Code = dataValue.StatusCode
-                            };
-
+                            var tagUpdate = new Tag(address, notification.Value);
                             monitor?.Invoke(this, new TagEventArgs(tagUpdate));
                         }
                     }

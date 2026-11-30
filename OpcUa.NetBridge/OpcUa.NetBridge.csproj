@@ -2,12 +2,13 @@
 
   <PropertyGroup>
     <TargetFramework>net8.0</TargetFramework>
-    <ImplicitUsings>enable</ImplicitUsings>
+	<LangVersion>14.0</LangVersion>
+	<ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
 	
 	<!-- NuGet Package Metadata -->
 	<PackageId>OpcUa.NetBridge</PackageId>
-    <Version>1.0.0-beta.2</Version>
+    <Version>2.0.0-alpha.1</Version>
 	<Title>OpcUa.NetBridge</Title>
 	<Product>OpcUa.NetBridge</Product>
 	<Authors>Losapiens</Authors>
@@ -37,17 +38,20 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <None Include="..\README.md" Pack="true" PackagePath="\"  />
+    <None Include="..\README.md" Pack="true" PackagePath="\" />
     <None Include="..\LICENSE" Pack="true" PackagePath="\" />
     <None Include="..\CHANGELOG.md" Pack="true" PackagePath="\" />
     <None Include="connection.png" Pack="true" PackagePath="\" />
   </ItemGroup>
-
+	
   <ItemGroup>
-    <PackageReference Include="OPCFoundation.NetStandard.Opc.Ua" Version="1.5.378.196" />
-    <PackageReference Include="OPCFoundation.NetStandard.Opc.Ua.Client" Version="1.5.378.196" />
-    <PackageReference Include="OPCFoundation.NetStandard.Opc.Ua.Configuration" Version="1.5.378.196" />
-    <PackageReference Include="OPCFoundation.NetStandard.Opc.Ua.Core" Version="1.5.378.196" />
+	<InternalsVisibleTo Include="OpcUa.NetBridge.Tests" />
+  </ItemGroup>
+	
+  <ItemGroup>
+    <PackageReference Include="OPCFoundation.NetStandard.Opc.Ua.Client" Version="2.0.2" />
+    <PackageReference Include="OPCFoundation.NetStandard.Opc.Ua.Configuration" Version="2.0.2" />
+    <PackageReference Include="OPCFoundation.NetStandard.Opc.Ua.Core" Version="2.0.2" />
   </ItemGroup>
 
 </Project>
