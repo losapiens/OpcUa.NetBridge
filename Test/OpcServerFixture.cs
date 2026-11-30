@@ -37,6 +37,22 @@ public class OpcServerFixture
         // This populates application.ApplicationConfiguration automatically
         var appConfig = await application.LoadApplicationConfigurationAsync(configFilePath, false);
 
+        string pkiRoot = Path.Combine(Path.GetTempPath(), "OpcUaNetBridgeTestServer", "pki");
+
+        appConfig.SecurityConfiguration.ApplicationCertificate ??= new CertificateIdentifier();
+        appConfig.SecurityConfiguration.ApplicationCertificate.StoreType = CertificateStoreType.Directory;
+        appConfig.SecurityConfiguration.ApplicationCertificate.StorePath = Path.Combine(pkiRoot, "own");
+
+        appConfig.SecurityConfiguration.TrustedPeerCertificates.StoreType = CertificateStoreType.Directory;
+        appConfig.SecurityConfiguration.TrustedPeerCertificates.StorePath = Path.Combine(pkiRoot, "trusted");
+
+        appConfig.SecurityConfiguration.TrustedIssuerCertificates.StoreType = CertificateStoreType.Directory;
+        appConfig.SecurityConfiguration.TrustedIssuerCertificates.StorePath = Path.Combine(pkiRoot, "issuers");
+
+        appConfig.SecurityConfiguration.RejectedCertificateStore ??= new CertificateStoreIdentifier();
+        appConfig.SecurityConfiguration.RejectedCertificateStore.StoreType = CertificateStoreType.Directory;
+        appConfig.SecurityConfiguration.RejectedCertificateStore.StorePath = Path.Combine(pkiRoot, "rejected");
+
         // 4. Asynchronously validate the complete profile context layout
         await appConfig.ValidateAsync(ApplicationType.Server);
 
