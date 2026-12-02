@@ -4,10 +4,10 @@ using System.Collections.Concurrent;
 namespace OpcUa.NetBridge.Tests;
 
 [TestFixture]
-public class LoggingTests
+public class ClientConfiguration
 {
     [Test]
-    public async Task UaClient_WithCustomLoggerFactory_CapturesOpcUaDiagnostics()
+    public async Task CapturesOpcUaDiagnostics()
     {
         var capturedLogs = new ConcurrentBag<string>();
         using ILoggerFactory loggerFactory = LoggerFactory.Create(builder =>
@@ -55,4 +55,43 @@ public class LoggingTests
         }
 
     }
+
+    [Test]
+    public async Task CreatesCertificateStoresInSpecifiedDirectory()
+    {
+        string customPkiRoot = Path.Combine(Path.GetTempPath(), $"OpcUaNetBridge_PkiTest_{Guid.NewGuid():N}");
+        const string appName = "CustomPkiClient";
+
+        try
+        {
+            using var client = new UaClient(
+                appName: appName,
+                serverUrl: OpcServerFixture.ServerUrl,
+                namespaceIndex: 3,
+                security: false,
+                untrusted: true,
+                pkiBasePath: customPkiRoot);
+
+            await client.ConnectAsync();
+            await client.DisconnectAsync();
+
+            string expectedCertDir = Path.Combine(customPkiRoot, appName, "Certificates");
+
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(Directory.Exists(Path.Combine(expectedCertDir, "Application")), Is.True);
+                Assert.That(Directory.Exists(Path.Combine(expectedCertDir, "Trusted")), Is.True);
+                Assert.That(Directory.Exists(Path.Combine(expectedCertDir, "TrustedPeer")), Is.True);
+                Assert.That(Directory.Exists(Path.Combine(expectedCertDir, "Rejected")), Is.True);
+            }
+        }
+        finally
+        {
+            if (Directory.Exists(customPkiRoot))
+            {
+                Directory.Delete(customPkiRoot, recursive: true);
+            }
+        }
+    }
+
 }
