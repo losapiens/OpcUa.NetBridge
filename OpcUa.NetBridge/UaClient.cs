@@ -933,51 +933,17 @@ namespace OpcUa.NetBridge
             };
         }
 
-        /// <summary>
-        /// Read an address
+         /// <summary>
+        /// Asynchronously reads a single node value and converts it to the specified type <typeparamref name="T"/>.
         /// </summary>
-        /// <param name="address">
-        /// Address to read.
-        /// </param>
-        /// <param name="ct">
-        ///  Cancellation token
-        /// </param>
-        /// <typeparam name="TValue">
-        /// Type of value to read.
-        /// </typeparam>
-        /// <returns></returns>
-        /// <exception cref="ReadException">
-        /// If the status of read action is not good <see cref="StatusCodes"/>
-        /// </exception>
-        /// <exception cref="NotSupportedException">
-        /// If the type is not supported.
-        /// </exception>
-        public async Task<TValue> ReadAsync<TValue>(string address, CancellationToken ct = default)
+        /// <typeparam name="T">The expected target .NET type.</typeparam>
+        /// <param name="address">The node address or full NodeId string.</param>
+        /// <param name="ct">A token to monitor for cancellation requests.</param>
+        /// <returns>The typed value read from the server, or <see langword="default"/> if the Variant is null.</returns>
+        public async Task<T?> ReadAsync<T>(string address, CancellationToken ct = default)
         {
-            var results = await ReadAsync([address], ct);
-            var tag = results.FirstOrDefault() ?? new Tag
-            {
-                Address = address,
-                Value = null,
-                Code = StatusCodes.BadUnexpectedError
-            };
-
-            if (StatusCode.IsNotGood(tag.Code))
-            {
-                throw new ReadException(tag.Code.Code.ToString());
-            }
-
-            if (tag.Value is TValue typedValue)
-            {
-                return typedValue;
-            }
-
-            if (tag.Value is null)
-            {
-                return default!;
-            }
-
-            return (TValue)Convert.ChangeType(tag.Value, typeof(TValue));
+            IReadOnlyList<T?> results = await ReadAsync<T>([address], ct);
+            return results.Count > 0 ? results[0] : default;
         }
 
         /// <summary>
@@ -1013,6 +979,60 @@ namespace OpcUa.NetBridge
         }
 
         /// <summary>
+        /// Asynchronously reads multiple node values in a single batch and converts them to the specified type <typeparamref name="T"/>.
+        /// </summary>
+        /// <typeparam name="T">The expected target .NET type for all requested nodes.</typeparam>
+        /// <param name="addresses">The collection of node addresses or full NodeId strings to read.</param>
+        /// <param name="ct">A token to monitor for cancellation requests.</param>
+        /// <returns>A read-only list of typed values in the same order as <paramref name="addresses"/>.</returns>
+        public async Task<IReadOnlyList<T?>> ReadAsync<T>(IEnumerable<string> addresses, CancellationToken ct = default)
+        {
+            IList<string> addressList = addresses as IList<string> ?? addresses?.ToList() ?? [];
+
+            if (addressList.Count == 0)
+                return [];
+
+            ArrayOf<ReadValueId> readValues = [.. addressList.Select(a => new ReadValueId
+            {
+                NodeId = ParseNodeId(a),
+                AttributeId = Attributes.Value
+            })];
+
+            ReadResponse dataValues = await ActiveSession.ReadAsync(null, 0, TimestampsToReturn.Neither, readValues, ct);
+
+            if (dataValues is null || dataValues.Results.IsEmpty)
+                return [];
+
+            var results = dataValues.Results;
+            T?[] values = new T?[results.Count];
+            Type targetType = Nullable.GetUnderlyingType(typeof(T)) ?? typeof(T);
+
+            for (int i = 0; i < results.Count; i++)
+            {
+                DataValue dv = results[i];
+                if (StatusCode.IsBad(dv.StatusCode))
+                    throw new ServiceResultException(dv.StatusCode);
+
+                if (dv.WrappedValue.IsNull)
+                {
+                    values[i] = default;
+                    continue;
+                }
+
+                object? raw = Tag.UnwrapVariant(dv.WrappedValue);
+                if (raw is T typed)
+                {
+                    values[i] = typed;
+                    continue;
+                }
+
+                values[i] = (T?)Convert.ChangeType(raw, targetType, System.Globalization.CultureInfo.InvariantCulture);
+            }
+
+            return values;
+        }
+
+        /// <summary>
         /// Write a lis of values
         /// </summary>
         /// <param name="tags"><see cref="Tag"/></param>
@@ -1035,7 +1055,7 @@ namespace OpcUa.NetBridge
 
             var response = await ActiveSession.WriteAsync(null, writeValues, ct);
 
-            if (response?.Results is null)
+            if (response is null || response.Results.IsEmpty)
                 return [];
 
             return [.. tagList.Select((t, i) => new Tag
@@ -1047,27 +1067,16 @@ namespace OpcUa.NetBridge
         }
 
         /// <summary>
-        /// Write a value on a tag
+        /// Asynchronously writes multiple strongly-typed values in a single batch and returns the resulting <see cref="Tag"/> collection.
         /// </summary>
-        /// <param name="address">
-        /// Address of the tag
-        /// </param>
-        /// <param name="value">
-        /// Value to write
-        /// </param>
-        /// <param name="ct">
-        /// Cancellation token
-        /// </param>
-        public async Task<Tag> WriteAsync(string address, object? value, CancellationToken ct = default)
+        /// <typeparam name="T">The type of the values to write.</typeparam>
+        /// <param name="items">A collection of address-value pairs to write.</param>
+        /// <param name="ct">A token to monitor for cancellation requests.</param>
+        /// <returns>A collection of <see cref="Tag"/> objects reflecting the outcome and status code of each write operation.</returns>
+        public Task<IEnumerable<Tag>> WriteAsync<T>(IEnumerable<(string Address, T Value)> items, CancellationToken ct = default)
         {
-            var results = await WriteAsync([new Tag { Address = address, Value = value }], ct);
-
-            return results.FirstOrDefault() ?? new Tag
-            {
-                Address = address,
-                Value = value,
-                Code = StatusCodes.BadUnexpectedError
-            };
+            IEnumerable<Tag> tags = items?.Select(item => new Tag { Address = item.Address, Value = item.Value }) ?? [];
+            return WriteAsync(tags, ct);
         }
 
         /// <summary>
@@ -1087,6 +1096,19 @@ namespace OpcUa.NetBridge
                 Value = tag.Value,
                 Code = StatusCodes.BadUnexpectedError
             };
+        }
+
+        /// <summary>
+        /// Asynchronously writes a single strongly-typed value to the specified node and returns the resulting <see cref="Tag"/>.
+        /// </summary>
+        /// <typeparam name="T">The type of the value to write.</typeparam>
+        /// <param name="address">The node address or full NodeId string.</param>
+        /// <param name="value">The value to write to the node.</param>
+        /// <param name="ct">A token to monitor for cancellation requests.</param>
+        /// <returns>A <see cref="Tag"/> reflecting the outcome and status code of the write operation.</returns>
+        public Task<Tag> WriteAsync<T>(string address, T value, CancellationToken ct = default)
+        {
+            return WriteAsync(new Tag { Address = address, Value = value }, ct);
         }
 
         /// <summary>

@@ -23,7 +23,7 @@ public class Tag
     {
         Address = address;
         Name = !string.IsNullOrWhiteSpace(name) ? name : Tag.ExtractNameFromAddress(Address);
-        Value = dv.WrappedValue.AsBoxedObject();
+        Value = UnwrapVariant(dv.WrappedValue);
         Timestamp = !dv.SourceTimestamp.IsNull
             ? (DateTime)dv.SourceTimestamp
             : (!dv.ServerTimestamp.IsNull ? (DateTime)dv.ServerTimestamp : null);
@@ -65,6 +65,20 @@ public class Tag
     /// Quality of the tag
     /// </summary>
     public bool Quality => StatusCode.IsGood(Code);
+
+    internal static object? UnwrapVariant(Variant variant)
+    {
+        if (variant.IsNull)
+            return null;
+
+        object? raw = variant.AsBoxedObject();
+        if (raw is not null && raw.GetType() is { IsGenericType: true } t && t.GetGenericTypeDefinition() == typeof(ArrayOf<>))
+        {
+            return t.GetMethod("ToArray", Type.EmptyTypes)?.Invoke(raw, null);
+        }
+
+        return raw;
+    }
 
     internal Variant ToVariant() => ToVariant(Value);
 

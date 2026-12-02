@@ -9,6 +9,10 @@ and this project adheres to [Semantic Versioning](https://semver.org).
 
 ## [Unreleased]
 
+### Added
+- **Batch strongly-typed read & write overloads:** Added `ReadAsync<T>(IEnumerable<string> addresses, ...)` and `WriteAsync<T>(IEnumerable<(string Address, T Value)> items, ...)` (along with generic `WriteAsync<T>(string address, T value, ...)`), enabling single-call batch operations with native .NET types and arrays.
+- **Native .NET array unwrapping:** Automatically unwraps OPC Foundation 2.0 `ArrayOf<T>` values into standard .NET arrays (`T[]`) across both `Tag.Value` and generic `ReadAsync<T>` calls.
+
 ### Changed
 - **Upgraded underlying `OPCFoundation.NetStandard.Opc.Ua.*` dependencies to `v2.0.2`**, adopting the new zero-allocation architecture (`ArrayOf<T>`, strongly-typed `Variant`, `DateTimeUtc`, `CertificateManager`, and structured `ITelemetryContext`).
 - **Zero-friction upgrade for consumers:** Because `OpcUa.NetBridge` completely decouples its public API (`Tag`, `Group`, `Device`, `TagEventArgs`) from `OPCFoundation` SDK types, consumer applications can upgrade from `1.x` to `2.x` without changing a single line of application code—avoiding the breaking changes required when migrating directly against the raw `OPCFoundation 2.0` SDK.

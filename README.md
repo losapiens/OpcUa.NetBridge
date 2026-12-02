@@ -122,11 +122,14 @@ int numericTag = await client.ReadAsync<int>("1001");
 
 // Using a raw NodeId
 int rawTag = await client.ReadAsync<int>("ns=2;i=1001");
+
+// Reading an array as a standard .NET array
+int[]? values = await client.ReadAsync<int[]>("Device.Counter.History");
 ```
 
 #### Read Multiple Tags (Batch)
 ```csharp
-// 1. Read by addresses (Tag.Name is automatically extracted from each address)
+// 1. Read by addresses as Tag objects (Tag.Name is automatically extracted from each address)
 string[] addresses =
 [
     "Device.Counter.OK",
@@ -142,7 +145,13 @@ foreach (var tag in tags)
     Console.WriteLine(\$"Name: {tag.Name} | Address: {tag.Address} | Value: {tag.Value} | Quality: {tag.Quality} | Timestamp: {tag.Timestamp}");
 }
 
-// 2. Read using existing Tag objects (e.g. discovered via TagsAsync), preserving their DisplayName
+// 2. Read multiple strongly-typed values of the same type in a single batch
+IReadOnlyList<int> counters = await client.ReadAsync<int>([
+    "Device.Counter.OK",
+    "Device.Counter.NG"
+]);
+
+// 3. Read using existing Tag objects (e.g. discovered via TagsAsync), preserving their DisplayName
 List<Tag> discoveredTags = await client.TagsAsync("Device.Counter");
 IEnumerable<Tag> updatedTags = await client.ReadAsync(discoveredTags);
 
@@ -158,8 +167,9 @@ foreach (var tag in updatedTags)
 
 #### Write a Single Tag
 ```csharp
-// By address and value
+// By address and strongly-typed value (scalars or arrays)
 Tag result = await client.WriteAsync("Device.Counter.Model", "NewModel");
+Tag arrayResult = await client.WriteAsync("Device.Counter.History", new[] { 10, 20, 30 });
 
 // Or using a Tag object
 Tag tagToWrite = new Tag { Address = "Device.Counter.Model", Value = "NewModel" };
@@ -170,6 +180,7 @@ Console.WriteLine(\$"Write Quality: {result.Quality} (Code: {result.Code})");
 
 #### Write Multiple Tags (Batch)
 ```csharp
+// 1. Write using Tag objects (supports mixed data types)
 Tag[] tags =
 [
     new Tag { Address = "Device.Counter.OK", Value = 0 },
@@ -178,12 +189,18 @@ Tag[] tags =
     new Tag { Address = "ns=2;s=Device.Counter.CycleTime", Value = 10 }
 ];
 
-Tag[] results = await client.WriteAsync(tags);
+IEnumerable<Tag> results = await client.WriteAsync(tags);
 
 foreach (var res in results)
 {
     Console.WriteLine(\$"Address: {res.Address} | Quality: {res.Quality} | Code: {res.Code}");
 }
+
+// 2. Write multiple strongly-typed address-value pairs in a single batch
+IEnumerable<Tag> typedResults = await client.WriteAsync([
+    ("Device.Counter.OK", 0),
+    ("Device.Counter.NG", 0)
+]);
 ```
 
 ---
