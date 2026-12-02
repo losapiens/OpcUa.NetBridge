@@ -94,6 +94,9 @@ Every read, write, and monitoring operation works with the `Tag` class:
 | **`Code`** | `StatusCode` | The detailed OPC UA `StatusCode` returned by the server. |
 | **`Timestamp`** | `DateTime?` | The UTC timestamp of the value (`SourceTimestamp`, falling back to `ServerTimestamp`). |
 
+> [!NOTE]
+> **PLC / Siemens TIA Portal Addressing:** When working with servers that use quoted Data Block identifiers (such as `"Device"."Counter"."OK"`), `Tag.Address` preserves the required double quotes so the server can resolve the `NodeId`, while `Tag.Name` exposes the clean `DisplayName` (`OK`) without quotes. Additionally, `TagsAsync` preserves relative addresses (omitting `ns=<index>;s=`) when called without an explicit `ns=` prefix for nodes in the configured default namespace.
+
 ---
 
 ### Reading Tags

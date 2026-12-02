@@ -813,6 +813,8 @@ namespace OpcUa.NetBridge
         /// </returns>
         public async Task<List<Tag>> TagsAsync(string address, CancellationToken ct = default)
         {
+            bool includeNamespace = address.Contains("ns=", StringComparison.OrdinalIgnoreCase);
+
             // Parse the node ID and execute the browse operation asynchronously
             var nodeId = ParseNodeId(address);
             
@@ -845,10 +847,16 @@ namespace OpcUa.NetBridge
                 // Skip standard system nodes (NamespaceIndex == 0) and filter for variables only
                 if (targetNodeId.NamespaceIndex != 0 && result.NodeClass == NodeClass.Variable)
                 {
+                    string formattedAddress = (!includeNamespace &&
+                                               targetNodeId.NamespaceIndex == _namespaceIndex &&
+                                               targetNodeId.IdType is IdType.String or IdType.Numeric)
+                        ? targetNodeId.Identifier?.ToString() ?? targetNodeId.ToString()
+                        : targetNodeId.ToString();
+
                     tags.Add(new Tag
                     {
                         Name = result.DisplayName?.Text ?? result.BrowseName?.Name ?? string.Empty,
-                        Address = targetNodeId.ToString()
+                        Address = formattedAddress
                     });
                 }
             }
