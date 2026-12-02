@@ -11,6 +11,11 @@ and this project adheres to [Semantic Versioning](https://semver.org).
 
 ---
 
+## [1.0.1] - 2026-12-02
+
+### Fixed
+- **`TagsAsync` relative address formatting:** Preserves relative node addresses (omitting the `ns=<index>;s=` / `ns=<index>;i=` prefix) when `TagsAsync` is called without an explicit `ns=` prefix and the discovered nodes belong to the configured default namespace, while still returning full canonical `NodeId` strings when `ns=` is specified.
+
 ## [1.0.0] - 2026-11-30
 
 ### Added
@@ -64,3 +69,4 @@ and this project adheres to [Semantic Versioning](https://semver.org).
 
 [Unreleased]: https://github.com/losapiens/OpcUa.NetBridge/compare/v1.0.0...release/1.x
 [1.0.0]: https://github.com/losapiens/OpcUa.NetBridge/releases/tag/v1.0.0
+[1.0.1]: https://github.com/MatteoRigoni/OpcUa.NetBridge/compare/v1.0.0...v1.0.1
