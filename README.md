@@ -69,6 +69,30 @@ client.ChangeNamespaceIndex(3);
 await client.DisconnectAsync();
 ```
 
+#### Optional Diagnostics & Logging (`ILoggerFactory`)
+
+By default, `OpcUa.NetBridge` operates with zero logging overhead. If you want to capture internal OPC UA stack diagnostics (connection lifecycle, secure channel negotiation, automatic reconnections, and subscription events) using any standard `Microsoft.Extensions.Logging` provider (Console, Serilog, NLog, etc.), pass an `ILoggerFactory` instance to the `UaClient` constructor:
+
+```csharp
+using Microsoft.Extensions.Logging;
+using OpcUa.NetBridge;
+
+using ILoggerFactory loggerFactory = LoggerFactory.Create(builder =>
+{
+    builder
+        .SetMinimumLevel(LogLevel.Information)
+        .AddConsole();
+});
+
+using var client = new UaClient(
+    appName: "MyIndustrialApp",
+    serverUrl: "opc.tcp://localhost:4840",
+    namespaceIndex: 2,
+    loggerFactory: loggerFactory);
+
+await client.ConnectAsync();
+```
+
 ---
 
 ### Supported Address Formats

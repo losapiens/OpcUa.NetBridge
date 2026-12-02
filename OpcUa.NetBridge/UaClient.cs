@@ -1,8 +1,10 @@
-﻿using Opc.Ua;
+﻿using Microsoft.Extensions.Logging;
+using Opc.Ua;
 using Opc.Ua.Client;
 using Opc.Ua.Configuration;
 using OpcUa.NetBridge.DTO;
 using OpcUa.NetBridge.Exceptions;
+using OpcUa.NetBridge.Internal;
 using System.Net;
 
 namespace OpcUa.NetBridge
@@ -14,7 +16,6 @@ namespace OpcUa.NetBridge
     {
         #region Private Fields
         private bool _disposed;
-
         private readonly ConfiguredEndpoint _endpoint;
         private Session? _session;
         private ISession ActiveSession => _session ?? throw new ServiceResultException(
@@ -31,6 +32,8 @@ namespace OpcUa.NetBridge
         
         // Keep track of a single subscription for each time interval (e.g., 1000ms, 500ms)
         private readonly Dictionary<int, Subscription> _activeSubscriptions = new();
+
+        private readonly SilentTelemetry _telemetry;
         #endregion
 
         #region Private methods
@@ -43,7 +46,7 @@ namespace OpcUa.NetBridge
                 lock (_lock)
                 {
                     if (_reconnectHandler != null) return;
-                    _reconnectHandler = new SessionReconnectHandler(new SilentTelemetry(), true);
+                    _reconnectHandler = new SessionReconnectHandler(_telemetry, true);
                     _reconnectHandler.BeginReconnect(session, ReconnectPeriod, Reconnect);
                 }
             }
@@ -179,9 +182,9 @@ namespace OpcUa.NetBridge
             return groups;
         }
 
-        private static Subscription Subscription(int milliseconds)
+        private Subscription Subscription(int milliseconds)
         {
-            var subscription = new Subscription(new SilentTelemetry())
+            var subscription = new Subscription(_telemetry)
             {
                 PublishingEnabled = true,
                 PublishingInterval = milliseconds,
@@ -311,14 +314,17 @@ namespace OpcUa.NetBridge
         /// <param name="untrusted">
         /// Accept untrusted certificates
         /// </param>
-        /// <param name="user">
-        /// User of the OPC UA Server
-        /// </param>
-        /// <param name="password">
-        /// Password of the user
-        /// </param>
-        public UaClient(string appName, string serverUrl, ushort namespaceIndex = 2, bool security = false, bool untrusted=true, string user = "",
-            string password = "")
+        /// <param name="user">User of the OPC UA Server</param>
+        /// <param name="password">Password of the user</param>
+        /// <param name="loggerFactory">An optional <see cref="ILoggerFactory"/> to capture internal OPC UA stack diagnostics; if <see langword="null"/>, logging is disabled.</param>
+        public UaClient(string appName,
+                        string serverUrl,
+                        ushort namespaceIndex = 2,
+                        bool security = false,
+                        bool untrusted = true,
+                        string user = "",
+                        string password = "",
+                        ILoggerFactory? loggerFactory = null)
         {
             string path = OpcCertificatePathHelper.InitializeCertificateStores(appName);
             string hostName = Dns.GetHostName();
@@ -327,7 +333,9 @@ namespace OpcUa.NetBridge
                 ? new UserIdentity(user, System.Text.Encoding.UTF8.GetBytes(password))
                 : new UserIdentity();
 
-            _appConfig = new ApplicationConfiguration(new SilentTelemetry())
+            _telemetry = new SilentTelemetry(loggerFactory);
+
+            _appConfig = new ApplicationConfiguration(_telemetry)
             {
                 ApplicationName = appName,
                 ApplicationUri = $"urn:{hostName}:{appName}",
@@ -380,7 +388,7 @@ namespace OpcUa.NetBridge
 
             }
 
-            var application = new ApplicationInstance(_appConfig, new SilentTelemetry())
+            var application = new ApplicationInstance(_appConfig, _telemetry)
             {
                 ApplicationName = appName,
                 ApplicationType = ApplicationType.Client
@@ -638,7 +646,7 @@ namespace OpcUa.NetBridge
             await DisconnectAsync(ct);
 
             // 1. Instantiate the official session factory with a silent telemetry context
-            ISessionFactory sessionFactory = new DefaultSessionFactory(new SilentTelemetry());
+            ISessionFactory sessionFactory = new DefaultSessionFactory(_telemetry);
 
             // 2. Create the session asynchronously using the 9-parameter factory overload
             var session = await sessionFactory.CreateAsync(_appConfig,
@@ -1142,7 +1150,7 @@ namespace OpcUa.NetBridge
             {
                 var nodeId = ParseNodeId(address);
 
-                var monitored = new MonitoredItem(new SilentTelemetry())
+                var monitored = new MonitoredItem(_telemetry)
                 {
                     StartNodeId = nodeId,
                     AttributeId = Attributes.Value,
@@ -1235,14 +1243,6 @@ namespace OpcUa.NetBridge
             GC.SuppressFinalize(this);
         }
         #endregion
-    }
-
-
-    internal class SilentTelemetry : TelemetryContextBase
-    {
-        public SilentTelemetry() : base(new Microsoft.Extensions.Logging.Abstractions.NullLoggerFactory())
-        {
-        }
     }
 
     /// <summary>
