@@ -91,7 +91,7 @@ public class Server : OpcTestBase
     public async Task TagsAsync()
     {
         var tags = await Client.TagsAsync(TestFolder);
-        Assert.AreEqual(6, tags.Count);
+        Assert.AreEqual(7, tags.Count);
 
         tags = await Client.TagsAsync(NumericFolder);
         Assert.AreEqual(1044, tags.Count);

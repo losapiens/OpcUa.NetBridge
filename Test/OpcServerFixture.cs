@@ -66,14 +66,9 @@ public class OpcServerFixture
         // This officially opens raw TCP sockets on port 48400 and links them to our MyCustomServer
         await application.StartAsync(_server);
 
-        if (appConfig.ServerConfiguration is { BaseAddresses.Count: > 0 } serverConfig)
-        {
-            ServerUrl = appConfig.ServerConfiguration.BaseAddresses[0];
-        }
-        else
-        {
-            throw new InvalidOperationException("[FIXTURE] No BaseAddresses found in the appconfig.xml profile!");
-        }
+        ServerUrl = appConfig.ServerConfiguration is { BaseAddresses: [var firstAddress, ..] }
+            ? firstAddress
+            : throw new InvalidOperationException("[FIXTURE] No BaseAddresses found in the appconfig.xml profile!");
 
         // Give the operating system network loopback a brief moment (1 second) to fully bind and open port 48400
         await Task.Delay(1000);

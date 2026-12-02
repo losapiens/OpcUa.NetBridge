@@ -5,6 +5,8 @@ namespace OpcUa.NetBridge.Tests;
 public class ReadWrite : OpcTestBase
 {
     private const string TestFolder = "MyMeter.Test";
+    private const string NumericFolder = "MyMeter.Numeric";
+
     private const ushort NumericNamespaceIndex = 2;
     private const ushort NamespaceIndex = 3;
 
@@ -12,6 +14,7 @@ public class ReadWrite : OpcTestBase
     private const string uintAddress = $"{TestFolder}.UInteger";
     const string intAddress = $"{TestFolder}.Integer";
     const string doubleAddress = $"{TestFolder}.Double";
+    const string double2Address = $"{TestFolder}.Double2";
     const string floatAddress = $"{TestFolder}.Float";
     const string stringAddress = $"{TestFolder}.String";
 
@@ -232,6 +235,23 @@ public class ReadWrite : OpcTestBase
     }
 
     [Test]
+    public async Task IntegerArrayAsync()
+    {
+        string address = $"{NumericFolder}.IntegerArray"; // sostituisci con il percorso completo reale se diverso
+        int[] expected = [10, 20, 30];
+
+        Tag writtenTag = await Client.WriteAsync(new Tag { Address = address, Value = expected });
+        Tag readTag = await Client.ReadAsync(address);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(writtenTag.Quality, Is.EqualTo(true));
+            Assert.That(readTag.Value, Is.InstanceOf<int[]>());
+            Assert.That((int[])readTag.Value!, Is.EqualTo(expected));
+        }
+    }
+
+    [Test]
     public async Task DoubleAsync()
     {
         double value = new Random().NextDouble();
@@ -407,6 +427,54 @@ public class ReadWrite : OpcTestBase
             Assert.That(receivedTags[intNumericAddress], Is.EqualTo(999));
         }
     }
+
+    [Test]
+    public async Task Typed_SingleMulti_ReadAndWrite()
+    {
+        // 1. Single scalar write & read (int & string)
+        Tag writeIntTag = await Client.WriteAsync(intAddress, 1234);
+        int readInt = await Client.ReadAsync<int>(intAddress);
+
+        Tag writeStrTag = await Client.WriteAsync(stringAddress, "NetBridge2.0");
+        string? readStr = await Client.ReadAsync<string>(stringAddress);
+
+        // 2. Numeric type conversion (reading Int32 node as double)
+        double convertedDouble = await Client.ReadAsync<double>(intAddress);
+
+        // 3. Array write & read (int[])
+        int[] expectedArray = [10, 20, 30];
+        Tag writeArrayTag = await Client.WriteAsync($"{NumericFolder}.IntegerArray", expectedArray);
+        int[]? readArray = await Client.ReadAsync<int[]>($"{NumericFolder}.IntegerArray");
+
+        // 4. Multi-tag batch write & read
+        IEnumerable<Tag> batchWriteTags = await Client.WriteAsync([
+            (doubleAddress, 11.5),
+            (double2Address, 22.75)
+            ]);
+
+        IReadOnlyList<double> batchRead = await Client.ReadAsync<double>([
+            doubleAddress,
+            double2Address
+        ]);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(writeIntTag.Quality, Is.True);
+            Assert.That(readInt, Is.EqualTo(1234));
+
+            Assert.That(writeStrTag.Quality, Is.True);
+            Assert.That(readStr, Is.EqualTo("NetBridge2.0"));
+
+            Assert.That(convertedDouble, Is.EqualTo(1234.0));
+
+            Assert.That(writeArrayTag.Quality, Is.True);
+            Assert.That(readArray, Is.EqualTo(expectedArray));
+
+            Assert.That(batchWriteTags.All(t => t.Quality), Is.True);
+            Assert.That(batchRead, Is.EqualTo(new[] { 11.5, 22.75 }));
+        }
+    }
+
 
 #pragma warning disable CS0618 // Testing deprecated synchronous wrappers until removal
     [Test]

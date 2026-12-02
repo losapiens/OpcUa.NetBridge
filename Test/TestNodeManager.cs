@@ -79,13 +79,15 @@ public class TestNodeManager(IServerInternal server, ApplicationConfiguration co
             CreateScalarVariable(testFolder, "Double", DataTypeIds.Double, 0.0, namespaceIndex, numericId: 1004, 2, numericFolder);
             CreateScalarVariable(testFolder, "Float", DataTypeIds.Float, 0.0f, namespaceIndex, numericId: 1005, 2, numericFolder);
             CreateScalarVariable(testFolder, "String", DataTypeIds.String, string.Empty, namespaceIndex, numericId: 1006, 2, numericFolder);
+            CreateScalarVariable(testFolder, "Double2", DataTypeIds.Double, 0.0, namespaceIndex, numericId: 1007, 2, numericFolder);
 
             CreateArrayVariable(numericFolder, "BooleanArray", DataTypeIds.Boolean, new bool[100], namespaceIndex);
+            CreateArrayVariable(numericFolder, "IntegerArray", DataTypeIds.Int32,   new int[3], namespaceIndex);
             for (int i = 1; i <= 999; i++)
             {
                 CreateScalarVariable(numericFolder, $"Bool{i:D3}", DataTypeIds.Boolean, false, 2);
             }
-            for (int i = 1; i <= 38; i++)
+            for (int i = 1; i <= 36; i++)
             {
                 CreateScalarVariable(numericFolder, $"Uint{i:D2}", DataTypeIds.UInt32, 0u, 2);
             }
