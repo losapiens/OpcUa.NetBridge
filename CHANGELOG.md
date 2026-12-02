@@ -9,6 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org).
 
 ## [Unreleased]
 
+## [2.0.0-alpha.1] - 2026-12-02
+
 ### Added
 - **Batch strongly-typed read & write overloads:** Added `ReadAsync<T>(IEnumerable<string> addresses, ...)` and `WriteAsync<T>(IEnumerable<(string Address, T Value)> items, ...)` (along with generic `WriteAsync<T>(string address, T value, ...)`), enabling single-call batch operations with native .NET types and arrays.
 - **Native .NET array unwrapping:** Automatically unwraps OPC Foundation 2.0 `ArrayOf<T>` values into standard .NET arrays (`T[]`) across both `Tag.Value` and generic `ReadAsync<T>` calls.
@@ -74,5 +76,5 @@ and this project adheres to [Semantic Versioning](https://semver.org).
 - Automatic, permission-safe certificate store resolution for desktop applications, Windows services (with restricted Windows ACLs), and debug sessions.
 - Isolated PKI folders per `ApplicationName`.
 
-[Unreleased]: https://github.com/losapiens/OpcUa.NetBridge/compare/v1.0.0...release/1.x
-[1.0.0]: https://github.com/losapiens/OpcUa.NetBridge/releases/tag/v1.0.0
+[Unreleased]: https://github.com/losapiens/OpcUa.NetBridge/compare/v2.0.0-alpha.1...HEAD
+[2.0.0-alpha.1]: https://github.com/losapiens/OpcUa.NetBridge/compare/v1.0.0...v2.0.0-alpha

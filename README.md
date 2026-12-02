@@ -133,12 +133,12 @@ You can read tags either as full `Tag` objects or directly as strongly-typed val
 ```csharp
 Tag tag = await client.ReadAsync("Device.Counter.OK");
 
-Console.WriteLine(\$"Name: {tag.Name}");
-Console.WriteLine(\$"Address: {tag.Address}");
-Console.WriteLine(\$"Value: {tag.Value}");
-Console.WriteLine(\$"Quality: {tag.Quality}");
-Console.WriteLine(\$"Code: {tag.Code}");
-Console.WriteLine(\$"Timestamp: {tag.Timestamp}");
+Console.WriteLine($"Name: {tag.Name}");
+Console.WriteLine($"Address: {tag.Address}");
+Console.WriteLine($"Value: {tag.Value}");
+Console.WriteLine($"Quality: {tag.Quality}");
+Console.WriteLine($"Code: {tag.Code}");
+Console.WriteLine($"Timestamp: {tag.Timestamp}");
 ```
 
 #### Read a Strongly-Typed Value
@@ -171,7 +171,7 @@ IEnumerable<Tag> tags = await client.ReadAsync(addresses);
 
 foreach (var tag in tags)
 {
-    Console.WriteLine(\$"Name: {tag.Name} | Address: {tag.Address} | Value: {tag.Value} | Quality: {tag.Quality} | Timestamp: {tag.Timestamp}");
+    Console.WriteLine($"Name: {tag.Name} | Address: {tag.Address} | Value: {tag.Value} | Quality: {tag.Quality} | Timestamp: {tag.Timestamp}");
 }
 
 // 2. Read multiple strongly-typed values of the same type in a single batch
@@ -186,7 +186,7 @@ IEnumerable<Tag> updatedTags = await client.ReadAsync(discoveredTags);
 
 foreach (var tag in updatedTags)
 {
-    Console.WriteLine(\$"Name: {tag.Name} | Value: {tag.Value} | Quality: {tag.Quality} | Timestamp: {tag.Timestamp}");
+    Console.WriteLine($"Name: {tag.Name} | Value: {tag.Value} | Quality: {tag.Quality} | Timestamp: {tag.Timestamp}");
 }
 ```
 
@@ -204,7 +204,7 @@ Tag arrayResult = await client.WriteAsync("Device.Counter.History", new[] { 10, 
 Tag tagToWrite = new Tag { Address = "Device.Counter.Model", Value = "NewModel" };
 Tag updatedTag = await client.WriteAsync(tagToWrite);
 
-Console.WriteLine(\$"Write Quality: {result.Quality} (Code: {result.Code})");
+Console.WriteLine($"Write Quality: {result.Quality} (Code: {result.Code})");
 ```
 
 #### Write Multiple Tags (Batch)
@@ -222,7 +222,7 @@ IEnumerable<Tag> results = await client.WriteAsync(tags);
 
 foreach (var res in results)
 {
-    Console.WriteLine(\$"Address: {res.Address} | Quality: {res.Quality} | Code: {res.Code}");
+    Console.WriteLine($"Address: {res.Address} | Quality: {res.Quality} | Code: {res.Code}");
 }
 
 // 2. Write multiple strongly-typed address-value pairs in a single batch
@@ -242,7 +242,7 @@ Unlike the original `OPCUaClient`—which exposed raw `MonitoredItemNotification
 ```csharp
 await client.MonitoringAsync("Device.Counter.OK", 500, (_, e) =>
 {
-    Console.WriteLine(\$"[{e.Tag.Timestamp}] {e.Tag.Name} ({e.Tag.Address}) = {e.Tag.Value} (Quality: {e.Tag.Quality})");
+    Console.WriteLine($"[{e.Tag.Timestamp}] {e.Tag.Name} ({e.Tag.Address}) = {e.Tag.Value} (Quality: {e.Tag.Quality})");
 });
 ```
 
@@ -252,7 +252,7 @@ string[] monitoredAddresses = ["Device.Counter.OK", "1001", "ns=2;s=Device.Count
 
 await client.MonitoringAsync(monitoredAddresses, 500, (_, e) =>
 {
-    Console.WriteLine(\$"[{e.Tag.Timestamp}] {e.Tag.Name} = {e.Tag.Value}");
+    Console.WriteLine($"[{e.Tag.Timestamp}] {e.Tag.Name} = {e.Tag.Value}");
 });
 ```
 
@@ -267,7 +267,7 @@ List<Device> devices = await client.DevicesAsync(recursive: true);
 
 foreach (var device in devices)
 {
-    Console.WriteLine(\$"Device: {device.Name} ({device.Address}) - Groups: {device.Groups.Count}, Direct Tags: {device.Tags.Count}");
+    Console.WriteLine($"Device: {device.Name} ({device.Address}) - Groups: {device.Groups.Count}, Direct Tags: {device.Tags.Count}");
 }
 ```
 
@@ -277,7 +277,7 @@ List<Group> groups = await client.GroupsAsync("Device", recursive: true);
 
 foreach (var group in groups)
 {
-    Console.WriteLine(\$"Group: {group.Name} ({group.Address}) - Subgroups: {group.Groups.Count}, Tags: {group.Tags.Count}");
+    Console.WriteLine($"Group: {group.Name} ({group.Address}) - Subgroups: {group.Groups.Count}, Tags: {group.Tags.Count}");
 }
 ```
 
@@ -287,7 +287,7 @@ List<Tag> tags = await client.TagsAsync("Device.Counter");
 
 foreach (var tag in tags)
 {
-    Console.WriteLine(\$"Tag: {tag.Name} ({tag.Address})");
+    Console.WriteLine($"Tag: {tag.Name} ({tag.Address})");
 }
 ```
 
