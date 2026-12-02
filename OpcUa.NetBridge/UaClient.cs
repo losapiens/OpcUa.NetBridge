@@ -297,25 +297,16 @@ namespace OpcUa.NetBridge
         #region Public methods
 
         /// <summary>
-        /// Create a new instance
+        /// Initializes a new instance of the <see cref="UaClient"/> class.
         /// </summary>
-        /// <param name="appName">
-        /// Name of the application
-        /// </param>
-        /// <param name="serverUrl">
-        /// Url of server
-        /// </param>
-        /// <param name="namespaceIndex">
-        /// Namespace index
-        /// </param>
-        /// <param name="security">
-        /// Enable or disable the security
-        /// </param>
-        /// <param name="untrusted">
-        /// Accept untrusted certificates
-        /// </param>
-        /// <param name="user">User of the OPC UA Server</param>
-        /// <param name="password">Password of the user</param>
+        /// <param name="appName">The application name used to identify this OPC UA client instance.</param>
+        /// <param name="serverUrl">The endpoint URL of the OPC UA server (e.g., <c>opc.tcp://localhost:4840</c>).</param>
+        /// <param name="namespaceIndex">The default namespace index used when resolving relative node addresses.</param>
+        /// <param name="security">If <see langword="true"/>, selects a secure endpoint with message signing and encryption; otherwise, uses <c>None</c>.</param>
+        /// <param name="untrusted">If <see langword="true"/>, automatically accepts untrusted server certificates.</param>
+        /// <param name="user">The username for authenticated sessions, or an empty string for anonymous access.</param>
+        /// <param name="password">The password for authenticated sessions, or an empty string for anonymous access.</param>
+        /// <param name="pkiBasePath">An optional custom root directory for the OPC UA certificate stores; if <see langword="null"/>, a platform-appropriate default location is resolved automatically.</param>
         /// <param name="loggerFactory">An optional <see cref="ILoggerFactory"/> to capture internal OPC UA stack diagnostics; if <see langword="null"/>, logging is disabled.</param>
         public UaClient(string appName,
                         string serverUrl,
@@ -324,9 +315,10 @@ namespace OpcUa.NetBridge
                         bool untrusted = true,
                         string user = "",
                         string password = "",
+                        string? pkiBasePath = null,
                         ILoggerFactory? loggerFactory = null)
         {
-            string path = OpcCertificatePathHelper.InitializeCertificateStores(appName);
+            string path = OpcCertificatePathHelper.InitializeCertificateStores(appName, pkiBasePath);
             string hostName = Dns.GetHostName();
 
             _userIdentity = user.Length > 0

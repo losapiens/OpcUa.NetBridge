@@ -12,6 +12,7 @@ and this project adheres to [Semantic Versioning](https://semver.org).
 ### Added
 - **Batch strongly-typed read & write overloads:** Added `ReadAsync<T>(IEnumerable<string> addresses, ...)` and `WriteAsync<T>(IEnumerable<(string Address, T Value)> items, ...)` (along with generic `WriteAsync<T>(string address, T value, ...)`), enabling single-call batch operations with native .NET types and arrays.
 - **Native .NET array unwrapping:** Automatically unwraps OPC Foundation 2.0 `ArrayOf<T>` values into standard .NET arrays (`T[]`) across both `Tag.Value` and generic `ReadAsync<T>` calls.
+- **Customizable PKI certificate store path (`pkiBasePath`):** Added an optional `string? pkiBasePath = null` parameter to `UaClient`, allowing containerized (Docker/Linux) and Windows service deployments to specify a persistent root directory for client certificate stores.
 - **Optional `ILoggerFactory` diagnostics:** Added an optional `ILoggerFactory? loggerFactory = null` parameter to `UaClient` (and updated `SilentTelemetry`), allowing consumers to capture internal OPC UA stack logs via standard `Microsoft.Extensions.Logging` providers (Serilog, NLog, Console, etc.).
 
 ### Changed

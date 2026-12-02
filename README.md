@@ -69,9 +69,11 @@ client.ChangeNamespaceIndex(3);
 await client.DisconnectAsync();
 ```
 
-#### Optional Diagnostics & Logging (`ILoggerFactory`)
+#### Custom Certificate Store Path & Diagnostics (Optional)
 
-By default, `OpcUa.NetBridge` operates with zero logging overhead. If you want to capture internal OPC UA stack diagnostics (connection lifecycle, secure channel negotiation, automatic reconnections, and subscription events) using any standard `Microsoft.Extensions.Logging` provider (Console, Serilog, NLog, etc.), pass an `ILoggerFactory` instance to the `UaClient` constructor:
+By default, `OpcUa.NetBridge` automatically resolves a platform-appropriate writable directory for the client PKI certificate stores (`Application`, `Trusted`, `TrustedPeer`, `Rejected`) and runs with zero logging overhead.
+
+For containerized environments (such as **Docker/Linux** with persistent volumes), **Windows Services**, or troubleshooting, you can optionally specify a custom `pkiBasePath` and attach any standard `Microsoft.Extensions.Logging` provider (`ILoggerFactory`):
 
 ```csharp
 using Microsoft.Extensions.Logging;
@@ -88,7 +90,10 @@ using var client = new UaClient(
     appName: "MyIndustrialApp",
     serverUrl: "opc.tcp://localhost:4840",
     namespaceIndex: 2,
-    loggerFactory: loggerFactory);
+    security: true,
+    untrusted: false,
+    pkiBasePath: "/var/lib/myapp/pki", // Persistent directory for client certificates
+    loggerFactory: loggerFactory);      // Optional OPC UA stack diagnostics
 
 await client.ConnectAsync();
 ```
