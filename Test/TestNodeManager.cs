@@ -1,11 +1,11 @@
-﻿using Opc.Ua;
+using Opc.Ua;
 using Opc.Ua.Server;
 
 namespace OpcUa.NetBridge.Tests;
 
 
 // Using CustomNodeManager2 ensures 100% compatibility across all SDK versions
-public class TestNodeManager(IServerInternal server, ApplicationConfiguration configuration) : CustomNodeManager2(server, configuration, namespaceUris)
+public class TestNodeManager(IServerInternal server, ApplicationConfiguration configuration) : AsyncCustomNodeManager(server, configuration, namespaceUris)
 {
     public static readonly string[] namespaceUris = new string[] {
                 "http://opcfoundation.org/UA/DI",       // Namespace Index 2
@@ -14,12 +14,9 @@ public class TestNodeManager(IServerInternal server, ApplicationConfiguration co
             };
 
     // Correct signature for CustomNodeManager2 using reference mapping dictionary
-    public override void CreateAddressSpace(IDictionary<NodeId, IList<IReference>> externalReferences)
+    public override async ValueTask CreateAddressSpaceAsync(IDictionary<NodeId, IList<IReference>> externalReferences, CancellationToken cancellationToken = default)
     {
-        // Ensure base components and system locks are properly loaded first
-        lock (Lock)
-        {
-            base.CreateAddressSpace(externalReferences);
+            await base.CreateAddressSpaceAsync(externalReferences, cancellationToken);
 
             //// Define the physical path of the nodeset XML profile template
             //string nodeSetPath = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "OpcServerNodeset.xml");
@@ -99,18 +96,18 @@ public class TestNodeManager(IServerInternal server, ApplicationConfiguration co
             CreateScalarVariable(secondDevice, "Status", DataTypeIds.Int32, 1, altNamespaceIndex);
 
             // 5. Link both root devices to ObjectsFolder and register their full hierarchies
-            RegisterRootNode(systemContext, externalReferences, rootFolder);
-            RegisterRootNode(systemContext, externalReferences, secondDevice);
+            await RegisterRootNodeAsync(systemContext, externalReferences, rootFolder, cancellationToken);
+            await RegisterRootNodeAsync(systemContext, externalReferences, secondDevice, cancellationToken);
 
-        }
     }
 
     /// <summary>
     /// Links a root node under the standard <see cref="ObjectIds.ObjectsFolder"/> and registers its entire node hierarchy.
     /// </summary>
-    private void RegisterRootNode(ISystemContext systemContext,
+    private async ValueTask RegisterRootNodeAsync(ISystemContext systemContext,
                                   IDictionary<NodeId, IList<IReference>> externalReferences,
-                                  NodeState rootNode)
+                                  NodeState rootNode,
+                                  CancellationToken cancellationToken)
     {
         if (!externalReferences.TryGetValue(ObjectIds.ObjectsFolder, out IList<IReference>? references))
         {
@@ -120,7 +117,7 @@ public class TestNodeManager(IServerInternal server, ApplicationConfiguration co
         rootNode.AddReference(ReferenceTypeIds.Organizes, true, ObjectIds.ObjectsFolder);
         references.Add(new NodeStateReference(ReferenceTypeIds.Organizes, false, rootNode.NodeId));
 
-        AddPredefinedNode(systemContext, rootNode);
+        await AddPredefinedNodeAsync(systemContext, rootNode, PredefinedNodeRegistration.TopLevel, cancellationToken);
     }
     
     /// <summary>
@@ -281,7 +278,21 @@ public class TestNodeManager(IServerInternal server, ApplicationConfiguration co
     }
 }
 
-public class TestNodeManagerFactory : INodeManagerFactory
+public class TestNodeManagerFactory : IAsyncNodeManagerFactory
+{
+    public ArrayOf<string> NamespacesUris => TestNodeManager.namespaceUris;
+
+    public ValueTask<IAsyncNodeManager> CreateAsync(
+        IServerInternal server,
+        ApplicationConfiguration configuration,
+        CancellationToken cancellationToken = default)
+    {
+        return new ValueTask<IAsyncNodeManager>(new TestNodeManager(server, configuration));
+    }
+}
+
+/*
+public class TestNodeManagerFactory_old : INodeManagerFactory
 {
     public ArrayOf<string> NamespacesUris => TestNodeManager.namespaceUris;
 
@@ -290,3 +301,4 @@ public class TestNodeManagerFactory : INodeManagerFactory
         return new TestNodeManager(server, configuration);
     }
 }
+*/

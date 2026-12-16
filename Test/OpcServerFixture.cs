@@ -1,4 +1,4 @@
-﻿using Opc.Ua;
+using Opc.Ua;
 using Opc.Ua.Configuration;
 using Opc.Ua.Server;
 
@@ -123,10 +123,13 @@ public class OpcServerFixture
 // Explicitly inherit from StandardServer to leverage the framework's native factory method
 public class MyCustomServer(ITelemetryContext telemetry) : StandardServer(telemetry)
 {
-    protected override IMasterNodeManager CreateMasterNodeManager(IServerInternal server, ApplicationConfiguration configuration)
+    protected override ValueTask<IMasterNodeManager> CreateMasterNodeManagerAsync(
+        IServerInternal server,
+        ApplicationConfiguration configuration,
+        CancellationToken cancellationToken = default)
     {
         AddNodeManager(new TestNodeManagerFactory());
-        return base.CreateMasterNodeManager(server, configuration);
+        return base.CreateMasterNodeManagerAsync(server, configuration, cancellationToken);
     }
 
     //Explicitly supply product metadata properties to the engine hierarchy
