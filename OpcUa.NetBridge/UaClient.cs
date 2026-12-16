@@ -1,4 +1,4 @@
-﻿using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging;
 using Opc.Ua;
 using Opc.Ua.Client;
 using Opc.Ua.Configuration;
@@ -475,7 +475,7 @@ namespace OpcUa.NetBridge
         [Obsolete("This synchronous method is deprecated and will be removed in future versions. Use ReadAsync() instead.")]
         public TValue Read<TValue>(string address)
         {
-            return Task.Run(() => ReadAsync<TValue>(address)).GetAwaiter().GetResult();
+            return Task.Run(() => ReadAsync<TValue>(address)).GetAwaiter().GetResult()!;
         }
 
         /// <summary>
@@ -824,6 +824,8 @@ namespace OpcUa.NetBridge
         /// </returns>
         public async Task<List<Tag>> TagsAsync(string address, CancellationToken ct = default)
         {
+            bool includeNamespace = address.Contains("ns=", StringComparison.OrdinalIgnoreCase);
+
             // Parse the node ID and execute the browse operation asynchronously
             var nodeId = ParseNodeId(address);
             
@@ -853,16 +855,23 @@ namespace OpcUa.NetBridge
                 // Convert ExpandedNodeId to standard NodeId safely using the session's namespace table
                 NodeId targetNodeId = ExpandedNodeId.ToNodeId(result.NodeId, ActiveSession.NamespaceUris);
 
-                // Skip standard system nodes (NamespaceIndex == 0) and filter for variables only
-                if (targetNodeId.NamespaceIndex != 0 && result.NodeClass == NodeClass.Variable)
+                // Skip standard system nodes (NamespaceIndex == 0)
+                if (targetNodeId.NamespaceIndex != 0)
                 {
+                    string formattedAddress = targetNodeId.ToString();
+
+                    if (!includeNamespace && targetNodeId.NamespaceIndex == _namespaceIndex)
+                    {
+                        if (targetNodeId.IdType == IdType.String && targetNodeId.TryGetValue(out string? strId) && strId is not null)
+                            formattedAddress = strId;
+                        else if (targetNodeId.IdType == IdType.Numeric && targetNodeId.TryGetValue(out uint numId))
+                            formattedAddress = numId.ToString();
+                    }
+
                     tags.Add(new Tag
                     {
-                        Name = !string.IsNullOrEmpty(result.DisplayName.Text)
-                                    ? result.DisplayName.Text
-                                    : result.BrowseName.Name ??
-                                    string.Empty,
-                        Address = targetNodeId.ToString()
+                        Name = result.DisplayName.Text ?? result.BrowseName.Name ?? string.Empty,
+                        Address = formattedAddress
                     });
                 }
             }
