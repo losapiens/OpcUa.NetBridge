@@ -9,6 +9,15 @@ and this project adheres to [Semantic Versioning](https://semver.org).
 
 ## [Unreleased]
 
+## [2.0.0-alpha.2] - 2026-12-16
+
+### Changed
+- **Target framework upgraded to `.NET 10.0` (`net10.0`):** Aligned with the `.NET 10` LTS lifecycle and `OPCFoundation.NetStandard.Opc.Ua.*` `v2.0.4` (for `.NET 8.0` compatibility, continue using the `1.x` release line).
+- **Upgraded `OPCFoundation.NetStandard.Opc.Ua.*` dependencies to `v2.0.4`**, resolving transitive package vulnerabilities and adopting the latest SDK improvements.
+
+### Fixed
+- **`TagsAsync` relative address formatting:** Preserves relative node addresses (omitting the `ns=<index>;s=` / `ns=<index>;i=` prefix) when `TagsAsync` is called without an explicit `ns=` prefix and the discovered nodes belong to the configured default namespace, while still returning full canonical `NodeId` strings when `ns=` is specified.
+
 ## [2.0.0-alpha.1] - 2026-12-02
 
 ### Added

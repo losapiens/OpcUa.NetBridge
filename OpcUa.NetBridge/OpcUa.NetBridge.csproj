@@ -1,25 +1,25 @@
 ﻿<Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
-    <TargetFramework>net8.0</TargetFramework>
-	<LangVersion>14.0</LangVersion>
+    <TargetFramework>net10.0</TargetFramework>
+	<LangVersion>latest</LangVersion>
 	<ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
 	
 	<!-- NuGet Package Metadata -->
 	<PackageId>OpcUa.NetBridge</PackageId>
-    <Version>2.0.0-alpha.1</Version>
+    <Version>2.0.0-alpha.2</Version>
 	<Title>OpcUa.NetBridge</Title>
 	<Product>OpcUa.NetBridge</Product>
 	<Authors>Losapiens</Authors>
 	<Company>$(Authors)</Company>
     <Copyright>Copyright (c) 2026 Losapiens</Copyright>
-	<Description>A modern .NET 8+ wrapper around the official OPC Foundation stack for simplified read, write, and monitoring operations.</Description>
-	<PackageTags>opcua;opc-ua;opc;client;plc;industrial-automation;iiot;net8;wrapper</PackageTags>
+	<Description>A modern .NET 10+ wrapper around the official OPC Foundation stack for simplified read, write, and monitoring operations.</Description>
+	<PackageTags>opcua;opc-ua;opc;client;plc;industrial-automation;iiot;net10;wrapper</PackageTags>
 
     <!-- Repository & Source Link -->
 	<PackageProjectUrl>https://github.com/losapiens/OpcUa.NetBridge</PackageProjectUrl>
-    <RepositoryUrl>https://github.com/losapiens/OpcUa.NetBridge</RepositoryUrl>
+    <RepositoryUrl>https://github.com/losapiens/OpcUa.NetBridge.git</RepositoryUrl>
     <PackageIcon>connection.png</PackageIcon>
     <RepositoryType>git</RepositoryType>
     <PublishRepositoryUrl>true</PublishRepositoryUrl>
@@ -49,9 +49,9 @@
   </ItemGroup>
 	
   <ItemGroup>
-    <PackageReference Include="OPCFoundation.NetStandard.Opc.Ua.Client" Version="2.0.2" />
-    <PackageReference Include="OPCFoundation.NetStandard.Opc.Ua.Configuration" Version="2.0.2" />
-    <PackageReference Include="OPCFoundation.NetStandard.Opc.Ua.Core" Version="2.0.2" />
+    <PackageReference Include="OPCFoundation.NetStandard.Opc.Ua.Client" Version="2.0.4" />
+    <PackageReference Include="OPCFoundation.NetStandard.Opc.Ua.Configuration" Version="2.0.4" />
+    <PackageReference Include="OPCFoundation.NetStandard.Opc.Ua.Core" Version="2.0.4" />
   </ItemGroup>
 
 </Project>
