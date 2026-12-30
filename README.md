@@ -2,9 +2,9 @@
 Modern, asynchronous .NET client for OPC UA Servers.
 
 ## Built with
-[OPC UA Foundation](https://github.com) library
+[OPC UA Foundation](https://github.com/OPCFoundation/UA-.NETStandard) library
 
-> **Note:** Based on the original [OPCUaClient](https://nuget.org) project created by [Joc-Luis](https://github.com).
+> **Note:** Based on the original [OPCUaClient](https://github.com/joc-luis/OPCUaClient) project (also available on [NuGet](https://nuget.org/packages/OPCUaClient)) created by [Joc-Luis](https://github.com/joc-luis).
 >
 > **Key Architectural Difference:** Unlike `OPCUaClient`, `OpcUa.NetBridge` completely decouples consumer applications from the underlying `OPCFoundation` SDK types. All operations—including subscription notifications—work exclusively with standard .NET types and the library's own `Tag`, `Group`, and `Device` models, shielding your code from breaking changes in the underlying OPC UA stack.
 
