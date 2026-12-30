@@ -1,4 +1,4 @@
-﻿using Opc.Ua;
+using Opc.Ua;
 using Opc.Ua.Client;
 using Opc.Ua.Configuration;
 using OpcUa.NetBridge.Exceptions;
@@ -43,7 +43,7 @@ namespace OpcUa.NetBridge
                 lock (_lock)
                 {
                     if (_reconnectHandler != null) return;
-                    _reconnectHandler = new SessionReconnectHandler(new SilentTelemetry(), true);
+                    _reconnectHandler = new SessionReconnectHandler(SilentTelemetry.Instance, true);
                     _reconnectHandler.BeginReconnect(session, ReconnectPeriod, Reconnect);
                 }
             }
@@ -173,7 +173,7 @@ namespace OpcUa.NetBridge
 
         private Subscription Subscription(int milliseconds)
         {
-            var subscription = new Subscription(new SilentTelemetry())
+            var subscription = new Subscription(SilentTelemetry.Instance)
             {
                 PublishingEnabled = true,
                 PublishingInterval = milliseconds,
@@ -375,7 +375,7 @@ namespace OpcUa.NetBridge
 
             }
 
-            var application = new ApplicationInstance(_appConfig, new SilentTelemetry())
+            var application = new ApplicationInstance(_appConfig, SilentTelemetry.Instance)
             {
                 ApplicationName = appName,
                 ApplicationType = ApplicationType.Client
@@ -633,7 +633,7 @@ namespace OpcUa.NetBridge
             await DisconnectAsync(ct);
 
             // 1. Instantiate the official session factory with a silent telemetry context
-            ISessionFactory sessionFactory = new DefaultSessionFactory(new SilentTelemetry());
+            ISessionFactory sessionFactory = new DefaultSessionFactory(SilentTelemetry.Instance);
 
             // 2. Create the session asynchronously using the 9-parameter factory overload
             var session = await sessionFactory.CreateAsync(_appConfig,
@@ -1117,7 +1117,7 @@ namespace OpcUa.NetBridge
             {
                 var nodeId = ParseNodeId(address);
 
-                var monitored = new MonitoredItem(new SilentTelemetry())
+                var monitored = new MonitoredItem(SilentTelemetry.Instance)
                 {
                     StartNodeId = nodeId,
                     AttributeId = Attributes.Value,
@@ -1221,12 +1221,9 @@ namespace OpcUa.NetBridge
         #endregion
     }
 
-
-    internal class SilentTelemetry : TelemetryContextBase
+    internal static class SilentTelemetry
     {
-        public SilentTelemetry() : base(new Microsoft.Extensions.Logging.Abstractions.NullLoggerFactory())
-        {
-        }
+        public static ITelemetryContext Instance { get; } = DefaultTelemetry.Create(_ => { });
     }
 
     /// <summary>

@@ -1,4 +1,4 @@
-﻿using Opc.Ua;
+using Opc.Ua;
 using Opc.Ua.Configuration;
 using Opc.Ua.Server;
 
@@ -26,7 +26,7 @@ public class OpcServerFixture
             throw new FileNotFoundException($"[FIXTURE] Critical template missing: {configFilePath}. Ensure Copy to Output Directory is active!");
         }
 
-        ApplicationInstance application = new ApplicationInstance((ITelemetryContext)null)
+        ApplicationInstance application = new(DefaultTelemetry.Create(_ => { }))
         {
             ApplicationName = "NUnitTestServer",
             ApplicationType = ApplicationType.Server
