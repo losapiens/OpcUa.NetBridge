@@ -11,15 +11,26 @@ and this project adheres to [Semantic Versioning](https://semver.org).
 
 ---
 
+## [1.0.2] - 2026-12-30
+
+### Security
+- **OPC UA SDK dependencies:** Upgraded `OPCFoundation.NetStandard.Opc.Ua.*` packages (`Client`, `Configuration`, `Server`) from `1.5.378.196` to `1.5.378.210` to pull in non-vulnerable transitive dependencies (`System.Text.Json`).
+
+---
+
 ## [1.0.1] - 2026-12-02
 
 ### Fixed
 - **`TagsAsync` relative address formatting:** Preserves relative node addresses (omitting the `ns=<index>;s=` / `ns=<index>;i=` prefix) when `TagsAsync` is called without an explicit `ns=` prefix and the discovered nodes belong to the configured default namespace, while still returning full canonical `NodeId` strings when `ns=` is specified.
 
+---
+
 ## [1.0.0] - 2026-11-30
 
 ### Added
 - First official stable release of **OpcUa.NetBridge** (`net8.0`), consolidating all features and fixes validated across the `1.0.0-beta.*` prereleases (no breaking or functional changes since `1.0.0-beta.4`).
+
+---
 
 ## [1.0.0-beta.4] - 2026-11-27
 
@@ -67,6 +78,7 @@ and this project adheres to [Semantic Versioning](https://semver.org).
 - Automatic, permission-safe certificate store resolution for desktop applications, Windows services (with restricted Windows ACLs), and debug sessions.
 - Isolated PKI folders per `ApplicationName`.
 
-[Unreleased]: https://github.com/losapiens/OpcUa.NetBridge/compare/v1.0.0...release/1.x
+[Unreleased]: https://github.com/losapiens/OpcUa.NetBridge/compare/v1.0.2...release/1.x
+[1.0.2]: https://github.com/losapiens/OpcUa.NetBridge/compare/v1.0.1...v1.0.2
+[1.0.1]: https://github.com/losapiens/OpcUa.NetBridge/compare/v1.0.0...v1.0.1
 [1.0.0]: https://github.com/losapiens/OpcUa.NetBridge/releases/tag/v1.0.0
-[1.0.1]: https://github.com/MatteoRigoni/OpcUa.NetBridge/compare/v1.0.0...v1.0.1
